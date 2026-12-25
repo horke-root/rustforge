@@ -84,7 +84,7 @@ const git = '<a href="https://github.com/horke-root/rustforge">GitHub</a>';
   const r = html("## " + md.slice(1).join("\n## "), (u) => u);
   writeFileSync(join(docs, "index.html"), page({ lang: "en", title: "RustForgeEngine guide", contents: "Contents", ...r, other: `<a href="ru.html">Русский</a>${git}`,
     lead: "An open-source engine for games with a deep economy and a dedicated server. From the first launch to your own modules.",
-    caption: "Two versions of a trade tax compared on the game server, with conclusions in words." }));
+    caption: "Several values of a trade tax compared on the game server, with conclusions in words." }));
 }
 {
   // Русский гайд складывается из отдельных документов: заголовки опускаются на уровень.
