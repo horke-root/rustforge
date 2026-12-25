@@ -3,7 +3,7 @@
 **An open-source game engine for games with a deep economy and a dedicated server.**
 Rust core, full editor, MIT license. No royalties, no subscriptions, no required cloud.
 
-[Русский](README.ru.md) · [Full guide](docs/en/guide.md) · [What works today](#status)
+[Русский](README.ru.md) · [Full guide](https://horke-root.github.io/rustforge/) · [What works today](#status)
 
 ## What it is for
 
@@ -120,8 +120,8 @@ Version 0.1, early. Honest state on 25 December 2026:
 
 ## Documentation
 
-- [Full guide in English](docs/en/guide.md), also as one web page: `docs/index.html`
-- [Полный гайд на русском](README.ru.md), web page: `docs/ru.html`
+- [Full guide in English](docs/en/guide.md), also as [one web page](https://horke-root.github.io/rustforge/)
+- [Полный гайд на русском](README.ru.md), [веб-страница](https://horke-root.github.io/rustforge/ru.html)
 - [Reference of every function and component](docs/api.md) (generated from code, descriptions in Russian for now)
 
 Examples: `samples/hello3d` (3D, physics, navigation), `samples/platformer` (2D), `samples/arena` (network game with a server), `samples/csharp` (a swarm in C#), `samples/shader` (lava and ice from blocks).
