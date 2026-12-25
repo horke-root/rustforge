@@ -1,0 +1,29 @@
+[package]
+name = "forge_player"
+description = "Готовая игра: открывает проект и показывает его главную сцену."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "forge_game"
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "forge-player"
+path = "src/main.rs"
+
+[features]
+raytracing = ["forge_runtime/raytracing"]
+virtual_geometry = ["forge_runtime/virtual_geometry"]
+dlss = ["forge_runtime/dlss"]
+lua = ["forge_runtime/lua"]
+
+[dependencies]
+bevy.workspace = true
+forge_core.workspace = true
+forge_runtime.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"

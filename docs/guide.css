@@ -1,0 +1,38 @@
+:root { color-scheme: light dark; --bg: light-dark(#fff, #0d1a16); --ink: light-dark(#14211d, #e4ece8); --soft: light-dark(#55655f, #9db0a8); --line: light-dark(#d5deda, #2a3d36); --code: light-dark(#f1f5f3, #14261f); --link: light-dark(#00644f, #a8dc7a); --green: #00463c; --lime: #e6f5c8 }
+* { box-sizing: border-box; min-width: 0 }
+html { scroll-padding-top: 20px }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 Inter, "Segoe UI", system-ui, sans-serif }
+a { color: var(--link) }
+a:focus-visible, summary:focus-visible { outline: 3px solid #ff6f59; outline-offset: 2px }
+header { background: var(--green); color: #fff; padding: 20px max(5vw, 16px) clamp(24px, 4vw, 56px) }
+header > * { max-width: 1240px; margin-inline: auto }
+header div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px }
+header nav { display: flex; gap: 20px }
+header a { color: var(--lime) }
+header h1 { font: 700 clamp(34px, 5vw, 52px)/1.05 "Inter Tight", Inter, "Segoe UI", sans-serif; margin: clamp(28px, 5vw, 64px) auto 12px; text-wrap: balance }
+header p { font-size: 19px; margin-top: 0; margin-bottom: 28px }
+figure { margin-block: 0 }
+img { max-width: 100%; height: auto; display: block; border-radius: 6px }
+main img { border: 1px solid var(--line) }
+figcaption { color: var(--lime); font-size: 14px; padding-top: 10px }
+.page { max-width: 1240px; margin: auto; padding: 32px max(16px, 2vw) 80px; display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 48px }
+.toc { position: sticky; top: 20px; align-self: start; max-height: calc(100vh - 40px); overflow-y: auto; font-size: 15px }
+.toc summary { font-weight: 700; cursor: pointer; padding-block: 6px }
+.toc a { display: block; padding: 5px 0; color: var(--ink); text-decoration: none }
+.toc a:hover { color: var(--link); text-decoration: underline }
+h2, h3, h4 { font-family: "Inter Tight", Inter, "Segoe UI", sans-serif; line-height: 1.2; text-wrap: balance }
+h2 { font-size: 32px; margin: 64px 0 14px; padding-top: 20px; border-top: 3px solid var(--link) }
+main > h2:first-child { margin-top: 0 }
+h3 { font-size: 22px; margin: 36px 0 10px }
+h4 { font-size: 18px; margin: 28px 0 8px }
+main p, main li { max-width: 72ch }
+li { margin-block: 6px }
+code { font: .9em Consolas, "Cascadia Mono", ui-monospace, monospace; background: var(--code); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere }
+pre { background: var(--code); padding: 16px; border-radius: 6px; overflow-x: auto; line-height: 1.45 }
+pre code { padding: 0; background: none; overflow-wrap: normal }
+.wide { overflow-x: auto; margin-block: 16px }
+table { border-collapse: collapse; width: 100%; font-size: 15px }
+th, td { text-align: left; vertical-align: top; padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line); min-width: 110px }
+th { color: var(--soft); font-weight: 600 }
+@media (max-width: 900px) { .page { grid-template-columns: minmax(0, 1fr); gap: 20px } .toc { position: static; max-height: none } .toc a { padding: 9px 0 } h2 { font-size: 27px } }
+@media print { .toc { display: none } .page { display: block } }

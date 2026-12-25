@@ -1,0 +1,10 @@
+{
+  "format": "forge.scene/1",
+  "entities": [
+    {"id": "arena", "name": "Арена", "prefab": "arena.prefab.json"},
+    {"id": "env", "name": "Окружение", "components": {"environment": {"background": "#9FB4C8", "power": 1.2, "fog": 0.002, "fogColor": "#9FB4C8"}}},
+    {"id": "camera", "name": "Камера", "components": {"transform": {"position": [0, 12, 26], "rotation": [-28, 0, 0]}, "camera": {"fov": 75}, "script": {"file": "client.py"}}},
+    {"id": "hud", "name": "Табло", "components": {"ui": {"kind": "text", "anchor": "top-left", "text": "Подключаюсь…", "fontSize": 24}}},
+    {"id": "cross", "name": "Прицел", "components": {"ui": {"kind": "text", "anchor": "center", "text": "+", "fontSize": 28}}}
+  ]
+}

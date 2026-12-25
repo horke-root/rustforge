@@ -1,0 +1,11 @@
+target/
+bin/
+obj/
+.forge/
+samples/*/build/
+samples/*/packages/
+*.log
+.env*
+*.key
+*.pem
+*.keystore

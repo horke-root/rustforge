@@ -1,0 +1,42 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+bevy = { version = "0.20.1", default-features = false, features = ["2d", "3d", "ui", "audio", "wav", "vorbis", "jpeg", "png", "hdr"] }
+bevy_egui = { version = "0.43.2", default-features = false, features = ["render", "default_fonts", "manage_clipboard"] }
+bevy_rapier3d = { version = "0.37", default-features = false, features = ["dim3", "async-collider"] }
+mlua = { version = "0.12", features = ["lua54", "vendored", "send", "serde"] }
+bevy_rapier2d = { version = "0.37", default-features = false, features = ["dim2"] }
+forge_core = { path = "crates/forge_core" }
+forge_build = { path = "crates/forge_build" }
+forge_net = { path = "crates/forge_net" }
+forge_ai = { path = "crates/forge_ai" }
+forge_live = { path = "crates/forge_live" }
+forge_python = { path = "crates/forge_python" }
+forge_nav = { path = "crates/forge_nav" }
+forge_runtime = { path = "crates/forge_runtime" }
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+[profile.release]
+debug = false
+lto = "thin"
+# Для браузера: размер важнее последних процентов скорости.
+[profile.web]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+strip = "debuginfo"

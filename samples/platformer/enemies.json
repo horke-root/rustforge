@@ -1,0 +1,4 @@
+[
+  { "id": "slime", "name": "Слизень", "speed": 1.5 },
+  { "id": "fast", "name": "Шустрый", "speed": 3 }
+]

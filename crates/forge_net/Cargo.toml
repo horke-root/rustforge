@@ -1,0 +1,13 @@
+[package]
+name = "forge_net"
+description = "Сеть: главный сервер, предсказание у клиента, сверка и компенсация задержки. Без графики."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+postcard = { version = "1", features = ["use-std"] }
+
+[dev-dependencies]
+serde = { workspace = true }

@@ -1,0 +1,38 @@
+{
+  "format": "forge.project/1",
+  "name": "Мастерская",
+  "about": "Пример 3D: материалы, свет, физика, частицы, навигация и граф.",
+  "main": "main.scene.json",
+  "settings": {
+    "graphics": {
+      "quality": "auto"
+    },
+    "input": {
+      "left": [
+        "A",
+        "ArrowLeft",
+        "LeftStickX-"
+      ],
+      "right": [
+        "D",
+        "ArrowRight",
+        "LeftStickX"
+      ],
+      "forward": [
+        "W",
+        "ArrowUp",
+        "LeftStickY"
+      ],
+      "back": [
+        "S",
+        "ArrowDown",
+        "LeftStickY-"
+      ],
+      "jump": [
+        "Space",
+        "PadSouth"
+      ]
+    }
+  },
+  "run": []
+}

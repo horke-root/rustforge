@@ -1,0 +1,24 @@
+{
+  "format": "forge.scene/1",
+  "entities": [
+    {"id": "camera", "name": "Камера", "components": {"transform": {"position": [0, 4.2, 11], "rotation": [-14, 0, 0]}, "camera": {"fov": 55, "bloom": 0.2}, "script": {"file": "follow.py"}}},
+    {"id": "air", "name": "Окружение", "components": {"environment": {"sky": "color", "background": "#0E1420", "ambient": "#9DB7FF", "power": 0.5, "fog": 0.012, "fogColor": "#0E1420"}}},
+    {"id": "sun", "name": "Солнце", "components": {"transform": {"position": [0, 10, 0], "rotation": [-42, 35, 0]}, "light": {"kind": "sun", "color": "#FFE3BC", "power": 0.9}}},
+    {"id": "lamp", "name": "Синяя лампа", "components": {"transform": {"position": [-5, 3, -2]}, "light": {"kind": "point", "color": "#4C8DFF", "power": 1.6, "range": 18}}},
+    {"id": "spot", "name": "Прожектор", "components": {"transform": {"position": [6, 6, 2], "rotation": [-65, 40, 0]}, "light": {"kind": "spot", "color": "#FF9A4C", "power": 2.5, "range": 25, "angle": 28}}},
+    {"id": "floor", "name": "Пол", "components": {"transform": {"position": [0, -0.5, 0]}, "mesh": {"shape": "box", "size": [40, 1, 40]}, "material": {"color": "#3A4048", "roughness": 0.45, "metallic": 0.1}, "collider": {}}},
+    {"id": "wall", "name": "Стена", "components": {"transform": {"position": [0, 1, -6]}, "mesh": {"shape": "box", "size": [10, 2, 0.6]}, "material": {"color": "#8A8F98", "roughness": 0.8}, "collider": {}}},
+    {"id": "player", "name": "Игрок", "components": {"transform": {"position": [0, 1, 4]}, "mesh": {"shape": "capsule", "size": [0.8, 1.8, 0.8]}, "material": {"color": "#E8EAEE", "roughness": 0.3, "clearcoat": 1}, "collider": {"shape": "capsule", "size": [0.8, 1.8, 0.8]}, "character": {"speed": 5}}},
+    {"id": "fire", "name": "Костёр", "components": {"transform": {"position": [4, 0.1, -1]}, "particles": {"rate": 140, "life": 1.2, "speed": 2.2, "spread": 14, "radius": 0.25, "size": 0.5, "endSize": 0.05, "glow": 6}, "light": {"kind": "point", "color": "#FF7A2C", "power": 1.2, "range": 10}}},
+    {"id": "nav", "name": "Карта проходимости", "components": {"transform": {"position": [0, 1, 0]}, "navmap": {"size": [38, 8, 38]}}},
+    {"id": "guard", "name": "Сторож", "components": {"transform": {"position": [-6, 0.9, -3]}, "mesh": {"shape": "capsule", "size": [0.7, 1.8, 0.7]}, "material": {"color": "#D8412F", "roughness": 0.4}, "agent": {"speed": 2.5}, "script": {"file": "guard.py"}}},
+    {"id": "sign", "name": "Кольцо", "components": {"transform": {"position": [-3.5, 2.2, -1]}, "mesh": {"shape": "torus", "size": [1.6, 0.3, 1]}, "material": {"color": "#FFC64C", "metallic": 1, "roughness": 0.18}, "motion": {"spin": [0, 60, 25], "sway": [0, 0.25, 0], "period": 3}}},
+    {"id": "graph", "name": "Граф: мигалка", "components": {"transform": {"position": [3.4, 2.6, -4.5]}, "mesh": {"shape": "sphere", "size": [0.7, 0.7, 0.7]}, "material": {"color": "#111111", "emissive": "#30E0A0", "glow": 1}, "script": {"file": "blink.graph.json"}}},
+    {"id": "hud", "name": "Подсказка", "components": {"ui": {"kind": "panel", "anchor": "bottom-left", "background": "#0B0F16C8", "border": "#FFFFFF22", "text": "WASD: walk,  Space: jump,  E: throw a box", "fontSize": 18}}},
+    {"id": "ball-0", "name": "Образец 1", "components": {"transform": {"position": [-4, 0.75, 1.2]}, "mesh": {"shape": "sphere", "size": [1.3, 1.3, 1.3], "detail": 48}, "material": {"color": "#C8CCD2", "metallic": 1, "roughness": 0.08}, "body": {}, "collider": {}}},
+    {"id": "ball-1", "name": "Образец 2", "components": {"transform": {"position": [-2, 0.75, 1.2]}, "mesh": {"shape": "sphere", "size": [1.3, 1.3, 1.3], "detail": 48}, "material": {"color": "#D9A441", "metallic": 1, "roughness": 0.28}, "body": {}, "collider": {}}},
+    {"id": "ball-2", "name": "Образец 3", "components": {"transform": {"position": [0, 0.75, 1.2]}, "mesh": {"shape": "sphere", "size": [1.3, 1.3, 1.3], "detail": 48}, "material": {"color": "#B8573A", "metallic": 1, "roughness": 0.48000000000000004}, "body": {}, "collider": {}}},
+    {"id": "ball-3", "name": "Образец 4", "components": {"transform": {"position": [2, 0.75, 1.2]}, "mesh": {"shape": "sphere", "size": [1.3, 1.3, 1.3], "detail": 48}, "material": {"color": "#3E7BD6", "metallic": 0, "roughness": 0.68}, "body": {}, "collider": {}}},
+    {"id": "ball-4", "name": "Образец 5", "components": {"transform": {"position": [4, 0.75, 1.2]}, "mesh": {"shape": "sphere", "size": [1.3, 1.3, 1.3], "detail": 48}, "material": {"color": "#2E9E6B", "metallic": 0, "roughness": 0.88}, "body": {}, "collider": {}}}
+  ]
+}

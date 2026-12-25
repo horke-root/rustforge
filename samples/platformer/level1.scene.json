@@ -1,0 +1,24 @@
+{
+  "format": "forge.scene/1",
+  "entities": [
+    {"id": "camera", "name": "Камера", "components": {"transform": {"position": [0, 2, 0]}, "camera": {"kind": "2d", "height": 12}, "script": {"file": "camera.py"}}},
+    {"id": "bg", "name": "Фон", "components": {"environment": {"background": "#7EC4E8"}}},
+    {"id": "player", "name": "Герой", "components": {"transform": {"position": [-6, 1, 1]}, "sprite": {"color": "#F25F4C", "size": [0.8, 1, 0]}, "body2d": {"noTurn": true, "precise": true}, "collider2d": {"friction": 0}, "script": {"file": "player.py"}}},
+    {"id": "eyes", "name": "Глаза", "parent": "player", "components": {"transform": {"position": [0.15, 0.2, 1]}, "sprite": {"color": "#FFFFFF", "size": [0.35, 0.18, 0]}}},
+    {"id": "score", "name": "Счёт", "components": {"ui": {"kind": "text", "anchor": "top-left", "text": "Монет: 0", "fontSize": 28}}},
+    {"id": "win", "name": "Флаг", "components": {"transform": {"position": [31, 4.5, 0]}, "sprite": {"color": "#FFD84C", "size": [0.6, 2, 0]}, "collider2d": {"sensor": true}, "tag": {"tags": "win"}}},
+    {"id": "ground-0", "name": "Земля 1", "components": {"transform": {"position": [0, -1, 0]}, "sprite": {"color": "#4E9F50", "size": [20, 2, 0]}, "collider2d": {}}},
+    {"id": "ground-1", "name": "Земля 2", "components": {"transform": {"position": [14, 0, 0]}, "sprite": {"color": "#4E9F50", "size": [6, 1, 0]}, "collider2d": {}}},
+    {"id": "ground-2", "name": "Земля 3", "components": {"transform": {"position": [21, 1.5, 0]}, "sprite": {"color": "#4E9F50", "size": [4, 1, 0]}, "collider2d": {}}},
+    {"id": "ground-3", "name": "Земля 4", "components": {"transform": {"position": [29, 3, 0]}, "sprite": {"color": "#4E9F50", "size": [8, 1, 0]}, "collider2d": {}}},
+    {"id": "ground-4", "name": "Земля 5", "components": {"transform": {"position": [8, 2.4, 0]}, "sprite": {"color": "#8C5A3C", "size": [3, 0.5, 0]}, "collider2d": {}}},
+    {"id": "coin-0", "name": "Монета 1", "components": {"transform": {"position": [-2, 1, 0]}, "sprite": {"color": "#FFD84C", "size": [0.5, 0.5, 0]}, "collider2d": {"sensor": true}, "motion": {"sway": [0, 0.15, 0], "period": 1.5}, "tag": {"tags": "coin"}}},
+    {"id": "coin-1", "name": "Монета 2", "components": {"transform": {"position": [2, 1, 0]}, "sprite": {"color": "#FFD84C", "size": [0.5, 0.5, 0]}, "collider2d": {"sensor": true}, "motion": {"sway": [0, 0.15, 0], "period": 1.5}, "tag": {"tags": "coin"}}},
+    {"id": "coin-2", "name": "Монета 3", "components": {"transform": {"position": [8, 3.4, 0]}, "sprite": {"color": "#FFD84C", "size": [0.5, 0.5, 0]}, "collider2d": {"sensor": true}, "motion": {"sway": [0, 0.15, 0], "period": 1.5}, "tag": {"tags": "coin"}}},
+    {"id": "coin-3", "name": "Монета 4", "components": {"transform": {"position": [13, 1.5, 0]}, "sprite": {"color": "#FFD84C", "size": [0.5, 0.5, 0]}, "collider2d": {"sensor": true}, "motion": {"sway": [0, 0.15, 0], "period": 1.5}, "tag": {"tags": "coin"}}},
+    {"id": "coin-4", "name": "Монета 5", "components": {"transform": {"position": [15, 1.5, 0]}, "sprite": {"color": "#FFD84C", "size": [0.5, 0.5, 0]}, "collider2d": {"sensor": true}, "motion": {"sway": [0, 0.15, 0], "period": 1.5}, "tag": {"tags": "coin"}}},
+    {"id": "coin-5", "name": "Монета 6", "components": {"transform": {"position": [21, 3, 0]}, "sprite": {"color": "#FFD84C", "size": [0.5, 0.5, 0]}, "collider2d": {"sensor": true}, "motion": {"sway": [0, 0.15, 0], "period": 1.5}, "tag": {"tags": "coin"}}},
+    {"id": "coin-6", "name": "Монета 7", "components": {"transform": {"position": [27, 4.4, 0]}, "sprite": {"color": "#FFD84C", "size": [0.5, 0.5, 0]}, "collider2d": {"sensor": true}, "motion": {"sway": [0, 0.15, 0], "period": 1.5}, "tag": {"tags": "coin"}}},
+    {"id": "slime", "name": "Слизень", "components": {"transform": {"position": [4, 0.4, 0]}, "sprite": {"color": "#6B4BB8", "size": [0.8, 0.7, 0]}, "body2d": {"kind": "moved"}, "collider2d": {"sensor": true}, "tag": {"tags": "enemy"}, "script": {"file": "enemy.py", "params": {"kind": "slime", "range": 3}}}}
+  ]
+}

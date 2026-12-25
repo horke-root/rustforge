@@ -1,0 +1,16 @@
+{
+  "format": "forge.shader/1",
+  "nodes": [
+    { "id": "noise", "kind": "clouds", "at": [0, 0] },
+    { "id": "cold", "kind": "color", "at": [0, 130], "values": { "value": "#12304A" } },
+    { "id": "warm", "kind": "tint", "at": [0, 220], "values": { "name": "цвет", "value": "#FF9A3D" } },
+    { "id": "mix", "kind": "mix", "at": [240, 90] },
+    { "id": "out", "kind": "surface", "at": [480, 60] }
+  ],
+  "links": [
+    ["cold", "value", "mix", "a"],
+    ["warm", "value", "mix", "b"],
+    ["noise", "value", "mix", "t"],
+    ["mix", "value", "out", "color"]
+  ]
+}

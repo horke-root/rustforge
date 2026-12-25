@@ -1,0 +1,8 @@
+{
+  "format": "forge.scene/1",
+  "entities": [
+    {"id": "body", "name": "Игрок", "components": {}},
+    {"id": "shell", "name": "Тело", "parent": "body", "components": {"transform": {"position": [0, 0.9, 0]}, "mesh": {"shape": "capsule", "size": [0.8, 1.8, 0.8]}, "material": {"color": "#3FA7D6", "roughness": 0.35}}},
+    {"id": "gun", "name": "Ствол", "parent": "body", "components": {"transform": {"position": [0.35, 1.3, -0.45]}, "mesh": {"size": [0.12, 0.12, 0.7]}, "material": {"color": "#22262C", "metallic": 1, "roughness": 0.3}}}
+  ]
+}

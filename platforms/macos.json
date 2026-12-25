@@ -1,0 +1,11 @@
+{
+  "id": "macos", "title": "macOS", "pack": "app", "exe": "",
+  "hosts": ["macos"],
+  "traits": { "editor": true, "server": true, "csharp": true, "plugins": true },
+  "ignore": ["*.dll", "*.so"],
+  "builds": { "arm64": {
+    "triple": "aarch64-apple-darwin",
+    "packages": ["-p", "forge_player", "--bin", "forge-player"],
+    "after": [ { "copy": "${built}/forge-player", "to": "${out}/forge-player" } ]
+  } }
+}

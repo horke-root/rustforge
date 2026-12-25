@@ -1,0 +1,54 @@
+[package]
+name = "forge_runtime"
+description = "Игра: сцена, графика, физика, скрипты, звук, сеть. Без редактора."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["python", "physics2d", "physics3d", "native", "dotnet"]
+python = ["dep:forge_python"]
+# Lua для тех, у кого уже есть код на нём. Сама игра и редактор его не требуют.
+lua = ["dep:mlua"]
+physics2d = ["dep:bevy_rapier2d"]
+physics3d = ["dep:bevy_rapier3d"]
+# Плагины на C, C++, Rust: любая DLL с функцией forge_plugin.
+native = ["dep:libloading"]
+dotnet = ["dep:libloading"]
+# Трассировка лучей и глобальное освещение (Bevy Solari). Нужна видеокарта с RT.
+raytracing = ["bevy/bevy_solari"]
+# Виртуальная геометрия (мешлеты). Нужна видеокарта с 64-битными атомарными операциями.
+virtual_geometry = ["bevy/meshlet", "bevy/meshlet_processor"]
+# DLSS: для сборки нужен скачанный отдельно SDK NVIDIA и согласие с его лицензией.
+dlss = ["bevy/dlss"]
+
+[dependencies]
+bevy.workspace = true
+bevy_rapier3d = { workspace = true, optional = true }
+bevy_rapier2d = { workspace = true, optional = true }
+forge_python = { workspace = true, optional = true }
+mlua = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+forge_core.workspace = true
+forge_net.workspace = true
+forge_ai.workspace = true
+forge_live.workspace = true
+forge_nav.workspace = true
+epaint_default_fonts = "0.36"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+bevy = { workspace = true, features = ["file_watcher", "sysinfo_plugin"] }
+libloading = { version = "0.9", optional = true }
+
+# Окно и видеокарта у каждой системы свои.
+[target.'cfg(target_os = "linux")'.dependencies]
+bevy = { workspace = true, features = ["x11", "wayland"] }
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+bevy = { workspace = true, features = ["webgpu", "web"] }
+[target.'cfg(target_os = "android")'.dependencies]
+bevy = { workspace = true, features = ["android-native-activity"] }
+
+[dev-dependencies]
+naga = { version = "30.0.2", features = ["wgsl-in", "msl-out", "hlsl-out", "spv-out"] }
+cc = "1"

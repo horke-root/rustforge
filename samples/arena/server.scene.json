@@ -1,0 +1,7 @@
+{
+  "format": "forge.scene/1",
+  "entities": [
+    {"id": "arena", "name": "Арена", "prefab": "arena.prefab.json"},
+    {"id": "host", "name": "Сервер", "components": {"script": {"file": "server.py"}}}
+  ]
+}

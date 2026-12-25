@@ -1,0 +1,18 @@
+{
+  "format": "forge.graph/1",
+  "nodes": [
+    { "id": "tick", "kind": "update", "at": [0, 0] },
+    { "id": "time", "kind": "time", "at": [0, 160] },
+    { "id": "fast", "kind": "mul", "at": [200, 160], "values": { "b": 3 } },
+    { "id": "wave", "kind": "sin", "at": [400, 160] },
+    { "id": "up", "kind": "add", "at": [600, 160], "values": { "b": 1 } },
+    { "id": "glow", "kind": "field", "at": [800, 0], "values": { "part": "material", "key": "glow" } }
+  ],
+  "links": [
+    ["tick", "then", "glow", "do"],
+    ["time", "value", "fast", "a"],
+    ["fast", "value", "wave", "a"],
+    ["wave", "value", "up", "a"],
+    ["up", "value", "glow", "value"]
+  ]
+}

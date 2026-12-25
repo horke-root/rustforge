@@ -1,0 +1,6 @@
+{
+  "format": "forge.scene/1",
+  "entities": [
+    {"id": "box", "name": "Ящик", "components": {"mesh": {"shape": "box", "size": [0.7, 0.7, 0.7]}, "material": {"color": "#B98A4E", "roughness": 0.7}, "body": {"mass": 4}, "collider": {}}}
+  ]
+}

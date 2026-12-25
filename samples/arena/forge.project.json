@@ -1,0 +1,62 @@
+{
+  "format": "forge.project/1",
+  "name": "Арена",
+  "about": "Пример сетевой игры: сервер решает, клиент предсказывает, попадания с учётом задержки.",
+  "main": "client.scene.json",
+  "modules": {
+    "physics2d": false,
+    "nav": false,
+    "ai": false,
+    "terrain": false,
+    "csharp": false
+  },
+  "settings": {
+    "input": {
+      "left": [
+        "A"
+      ],
+      "right": [
+        "D"
+      ],
+      "forward": [
+        "W"
+      ],
+      "back": [
+        "S"
+      ],
+      "jump": [
+        "Space"
+      ],
+      "fire": [
+        "MouseLeft",
+        "F"
+      ]
+    }
+  },
+  "run": [
+    {
+      "name": "Сервер и игрок",
+      "steps": [
+        {
+          "name": "Сервер",
+          "cmd": "${player}",
+          "args": [
+            "${project}",
+            "--server",
+            "--scene",
+            "server.scene.json"
+          ],
+          "ready": "сервер открыт"
+        },
+        {
+          "name": "Игрок",
+          "cmd": "${player}",
+          "args": [
+            "${project}"
+          ],
+          "embed": "Арена"
+        }
+      ]
+    }
+  ]
+}

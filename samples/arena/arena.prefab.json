@@ -1,0 +1,21 @@
+{
+  "format": "forge.scene/1",
+  "entities": [
+    {"id": "arena", "name": "Арена", "components": {}},
+    {"id": "sun", "name": "Солнце", "components": {"transform": {"position": [0, 20, 0], "rotation": [-50, 30, 0]}, "light": {"kind": "sun", "power": 0.8}}, "parent": "arena"},
+    {"id": "floor", "name": "Пол", "components": {"transform": {"position": [0, -0.5, 0]}, "mesh": {"size": [60, 1, 60]}, "material": {"color": "#59616B", "roughness": 0.8}, "collider": {}}, "parent": "arena"},
+    {"id": "wall-0", "name": "Стена 1", "components": {"transform": {"position": [0, 1.5, 0]}, "mesh": {"size": [6, 3, 1]}, "material": {"color": "#B65C3A", "roughness": 0.7}, "collider": {}}, "parent": "arena"},
+    {"id": "wall-1", "name": "Стена 2", "components": {"transform": {"position": [-10, 1, -8]}, "mesh": {"size": [2, 2, 8]}, "material": {"color": "#B65C3A", "roughness": 0.7}, "collider": {}}, "parent": "arena"},
+    {"id": "wall-2", "name": "Стена 3", "components": {"transform": {"position": [10, 1, 8]}, "mesh": {"size": [2, 2, 8]}, "material": {"color": "#B65C3A", "roughness": 0.7}, "collider": {}}, "parent": "arena"},
+    {"id": "wall-3", "name": "Стена 4", "components": {"transform": {"position": [14, 0.75, -12]}, "mesh": {"size": [6, 1.5, 6]}, "material": {"color": "#7E8894", "roughness": 0.7}, "collider": {}}, "parent": "arena"},
+    {"id": "wall-4", "name": "Стена 5", "components": {"transform": {"position": [-14, 0.75, 12]}, "mesh": {"size": [6, 1.5, 6]}, "material": {"color": "#7E8894", "roughness": 0.7}, "collider": {}}, "parent": "arena"},
+    {"id": "wall-5", "name": "Стена 6", "components": {"transform": {"position": [0, 2, -29]}, "mesh": {"size": [60, 5, 1]}, "material": {"color": "#7E8894", "roughness": 0.7}, "collider": {}}, "parent": "arena"},
+    {"id": "wall-6", "name": "Стена 7", "components": {"transform": {"position": [0, 2, 29]}, "mesh": {"size": [60, 5, 1]}, "material": {"color": "#7E8894", "roughness": 0.7}, "collider": {}}, "parent": "arena"},
+    {"id": "wall-7", "name": "Стена 8", "components": {"transform": {"position": [-29, 2, 0]}, "mesh": {"size": [1, 5, 60]}, "material": {"color": "#7E8894", "roughness": 0.7}, "collider": {}}, "parent": "arena"},
+    {"id": "wall-8", "name": "Стена 9", "components": {"transform": {"position": [29, 2, 0]}, "mesh": {"size": [1, 5, 60]}, "material": {"color": "#7E8894", "roughness": 0.7}, "collider": {}}, "parent": "arena"},
+    {"id": "start-0", "name": "Старт 1", "components": {"transform": {"position": [-20, 1, -20]}, "tag": {"tags": "start"}}, "parent": "arena"},
+    {"id": "start-1", "name": "Старт 2", "components": {"transform": {"position": [20, 1, 20]}, "tag": {"tags": "start"}}, "parent": "arena"},
+    {"id": "start-2", "name": "Старт 3", "components": {"transform": {"position": [20, 1, -20]}, "tag": {"tags": "start"}}, "parent": "arena"},
+    {"id": "start-3", "name": "Старт 4", "components": {"transform": {"position": [-20, 1, 20]}, "tag": {"tags": "start"}}, "parent": "arena"}
+  ]
+}

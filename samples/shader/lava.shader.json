@@ -1,0 +1,32 @@
+{
+  "format": "forge.shader/1",
+  "nodes": [
+    { "id": "place", "kind": "position", "at": [0, 0] },
+    { "id": "speed", "kind": "param", "at": [0, 90], "values": { "name": "speed", "value": 0.15 } },
+    { "id": "time", "kind": "time", "at": [220, 90] },
+    { "id": "flow", "kind": "add", "at": [420, 20] },
+    { "id": "cells", "kind": "cells", "at": [640, 20], "values": { "scale": 2.2 } },
+    { "id": "crack", "kind": "step", "at": [860, 20], "values": { "edge": 0.1, "soft": 0.09 } },
+    { "id": "hot", "kind": "one", "at": [1080, 20] },
+    { "id": "heat", "kind": "tint", "at": [860, 160], "values": { "name": "heat", "value": "#FF4A0A" } },
+    { "id": "glow", "kind": "mul", "at": [1280, 90] },
+    { "id": "rough", "kind": "clouds", "at": [640, 260], "values": { "scale": 5 } },
+    { "id": "bump", "kind": "bump", "at": [860, 260], "values": { "power": 0.05 } },
+    { "id": "rock", "kind": "color", "at": [1280, 0], "values": { "value": "#3A322E" } },
+    { "id": "out", "kind": "surface", "at": [1500, 60], "values": { "roughness": 0.85 } }
+  ],
+  "links": [
+    ["speed", "value", "time", "speed"],
+    ["place", "value", "flow", "a"],
+    ["time", "value", "flow", "b"],
+    ["flow", "value", "cells", "at"],
+    ["cells", "y", "crack", "a"],
+    ["crack", "value", "hot", "a"],
+    ["hot", "value", "glow", "a"],
+    ["heat", "value", "glow", "b"],
+    ["glow", "value", "out", "glow"],
+    ["rock", "value", "out", "color"],
+    ["rough", "value", "bump", "height"],
+    ["bump", "value", "out", "normal"]
+  ]
+}

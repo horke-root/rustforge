@@ -1,0 +1,24 @@
+{
+  "id": "web", "title": "Браузер", "pack": "web", "exe": "",
+  "hosts": ["windows", "linux", "macos"],
+  "traits": { "editor": false, "server": false, "csharp": false, "plugins": false },
+  "ignore": ["*.cs", "*.dll", "*.so", "*.dylib"],
+  "ready": "forge_bg.wasm",
+  "tools": [
+    { "id": "bindgen", "title": "wasm-bindgen", "file": "wasm-bindgen${exe}", "path": true, "places": ["${tools}/cargo/bin", "${home}/.cargo/bin"], "run": ["--version"], "lock": "wasm-bindgen", "how": "cargo install wasm-bindgen-cli --version ${lock}" },
+    { "id": "binaryen", "title": "Binaryen: ужимает игру", "optional": true, "file": "bin/wasm-opt${exe}", "places": ["${tools}/binaryen/*"], "how": "Скачайте с https://github.com/WebAssembly/binaryen/releases и распакуйте в папку tools/binaryen" }
+  ],
+  "builds": { "wasm32": {
+    "triple": "wasm32-unknown-unknown",
+    "packages": ["-p", "forge_player", "--lib"],
+    "release": "web",
+    "env": {
+      "CARGO_TARGET_${ID}_RUSTFLAGS": "--cfg=web_sys_unstable_apis"
+    },
+    "after": [
+      { "run": ["${bindgen}/wasm-bindgen${exe}", "--target", "web", "--no-typescript", "--remove-name-section", "--remove-producers-section", "--out-dir", "${out}", "--out-name", "forge", "${built}/forge_game.wasm"] },
+      { "need": "binaryen", "releaseOnly": true, "run": ["${binaryen}/bin/wasm-opt${exe}", "-Oz", "--enable-bulk-memory", "--enable-bulk-memory-opt", "--enable-exception-handling", "--enable-nontrapping-float-to-int", "--enable-sign-ext", "--enable-mutable-globals", "--enable-reference-types", "--enable-multivalue", "--enable-simd", "${out}/forge_bg.wasm", "-o", "${out}/forge_bg.wasm"] },
+      { "copy": "${source}/tools/web/index.html", "to": "${out}/index.html" }
+    ]
+  } }
+}

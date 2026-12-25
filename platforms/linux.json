@@ -1,0 +1,20 @@
+{
+  "id": "linux", "title": "Linux", "pack": "folder", "exe": "",
+  "hosts": ["linux", "windows", "macos"],
+  "traits": { "editor": true, "server": true, "csharp": true, "plugins": true },
+  "ignore": ["*.dll", "*.dylib"],
+  "tools": [
+    { "id": "zig", "title": "Zig: компилятор C", "cross": true, "file": "zig${exe}", "env": ["ZIG_HOME"], "places": ["${tools}/zig/*"], "run": ["version"], "min": "0.13", "how": "Скачайте с https://ziglang.org/download/ и распакуйте в папку tools/zig" },
+    { "id": "zigbuild", "title": "cargo-zigbuild", "cross": true, "file": "cargo-zigbuild${exe}", "path": true, "places": ["${tools}/cargo/bin", "${home}/.cargo/bin"], "how": "cargo install cargo-zigbuild" },
+    { "id": "libs", "title": "Библиотеки Debian для сборщика", "cross": true, "file": "libasound.so", "places": ["${tools}/linux/lib"], "how": "Положите libasound.so, libudev.so и libwayland-client.so из пакетов Debian в папку tools/linux/lib" }
+  ],
+  "builds": { "x86_64": {
+    "triple": "x86_64-unknown-linux-gnu",
+    "packages": ["-p", "forge_player", "--bin", "forge-player"],
+    "cross": {
+      "command": "zigbuild", "glibc": ".2.31",
+      "env": { "CARGO_ZIGBUILD_ZIG_PATH": "${zig}/zig${exe}", "PKG_CONFIG": "${forge}", "PKG_CONFIG_ALLOW_CROSS": "1", "FORGE_AS_PKG_CONFIG": "${libs}" }
+    },
+    "after": [ { "copy": "${built}/forge-player", "to": "${out}/forge-player" } ]
+  } }
+}

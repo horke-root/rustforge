@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>{{name}}</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0e13; color: #dfe4ea; font: 16px/1.5 system-ui, sans-serif; overflow: hidden }
+  canvas { position: fixed; inset: 0; width: 100% !important; height: 100% !important; outline: none; touch-action: none }
+  #wait { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; text-align: center; padding: 24px }
+  #bar { width: min(320px, 70vw); height: 4px; border-radius: 2px; background: #232a34; overflow: hidden; margin: auto }
+  #bar i { display: block; height: 100%; width: 0; background: #4c9aff }
+</style>
+<div id="wait" role="status"><strong>{{name}}</strong><div id="bar"><i></i></div><span id="say">Загрузка</span></div>
+<script type="module">
+  const say = (t) => { document.getElementById("say").textContent = t; };
+  const wait = document.getElementById("wait");
+  try {
+    if (!navigator.gpu || !(await navigator.gpu.requestAdapter())) throw new Error("Браузеру нужен WebGPU: Chrome или Edge 137 и новее, Safari 26, Firefox 141.");
+    const { default: init, start } = await import("./forge.js");
+    const pack = fetch("forge.pack.json").then((r) => r.ok ? r.text() : Promise.reject(new Error("нет forge.pack.json")));
+    // Полоса загрузки: считаем байты сами.
+    const r = await fetch("forge_bg.wasm"), all = +(r.headers.get("x-size") ?? r.headers.get("content-length") ?? 0), bar = document.querySelector("#bar i");
+    let got = 0;
+    const counted = r.body.pipeThrough(new TransformStream({ transform(c, out) { got += c.length; if (all) bar.style.width = Math.min(100, got / all * 100) + "%"; out.enqueue(c); } }));
+    await init({ module_or_path: new Response(counted, { headers: { "content-type": "application/wasm" } }) });
+    const text = await pack;
+    say("Запуск");
+    new MutationObserver((_, o) => { if (document.querySelector("canvas")) { wait.remove(); o.disconnect(); } }).observe(document.body, { childList: true });
+    try { start(text); } catch (e) { if (!String(e).includes("Using exceptions for control flow")) throw e; }
+  } catch (e) { document.body.append(wait); say(e.message ?? String(e)); console.error(e); }
+</script>
+</html>

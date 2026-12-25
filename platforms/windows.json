@@ -1,0 +1,11 @@
+{
+  "id": "windows", "title": "Windows", "pack": "folder", "exe": ".exe",
+  "hosts": ["windows"],
+  "traits": { "editor": true, "server": true, "csharp": true, "plugins": true },
+  "ignore": ["*.so", "*.dylib"],
+  "builds": { "x86_64": {
+    "triple": "x86_64-pc-windows-msvc",
+    "packages": ["-p", "forge_player", "--bin", "forge-player"],
+    "after": [ { "copy": "${built}/forge-player.exe", "to": "${out}/forge-player.exe" } ]
+  } }
+}

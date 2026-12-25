@@ -1,0 +1,10 @@
+{
+  "format": "forge.scene/1",
+  "entities": [
+    { "id": "camera", "name": "Камера", "components": { "transform": { "position": [0, 9, 20], "rotation": [-22, 0, 0] }, "camera": { "fov": 55, "bloom": 0.15 } } },
+    { "id": "sun", "name": "Солнце", "components": { "transform": { "rotation": [-50, 30, 0] }, "light": { "kind": "sun" } } },
+    { "id": "air", "name": "Окружение", "components": { "environment": { "background": "#121821", "power": 0.6 } } },
+    { "id": "floor", "name": "Пол", "components": { "transform": { "position": [0, -3, 0] }, "mesh": { "shape": "box", "size": [60, 0.2, 60] }, "material": { "color": "#39424F", "roughness": 0.8 } } },
+    { "id": "target", "name": "Цель", "components": { "transform": {}, "mesh": { "shape": "sphere", "size": [0.8, 0.8, 0.8] }, "material": { "color": "#FFFFFF", "glow": "#FFB44A", "power": 4 }, "script": { "file": "Swarm.cs", "params": { "Count": 100 } } } }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "format": "forge.project/1",
+  "name": "Рой",
+  "about": "Пример на C#: сто предметов летят за целью. Нужен .NET 10.",
+  "main": "main.scene.json"
+}

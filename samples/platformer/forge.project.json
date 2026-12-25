@@ -1,0 +1,51 @@
+{
+  "format": "forge.project/1",
+  "name": "Прыгун",
+  "about": "Пример 2D: физика, спрайты, интерфейс, сохранение рекорда.",
+  "main": "level1.scene.json",
+  "modules": {
+    "physics3d": false,
+    "nav": false,
+    "net": false,
+    "ai": false,
+    "terrain": false,
+    "csharp": false
+  },
+  "settings": {
+    "input": {
+      "left": [
+        "A",
+        "ArrowLeft"
+      ],
+      "right": [
+        "D",
+        "ArrowRight"
+      ],
+      "jump": [
+        "Space",
+        "W",
+        "ArrowUp",
+        "PadSouth"
+      ]
+    }
+  },
+  "data": [
+    {
+      "id": "enemies",
+      "file": "enemies.json",
+      "title": "Враги",
+      "key": "id",
+      "label": "name",
+      "fields": [
+        {
+          "key": "speed",
+          "title": "Скорость",
+          "type": "float",
+          "min": 0,
+          "max": 20
+        }
+      ]
+    }
+  ],
+  "run": []
+}

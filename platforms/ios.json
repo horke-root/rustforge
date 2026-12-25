@@ -1,0 +1,11 @@
+{
+  "id": "ios", "title": "iOS", "pack": "app", "exe": "",
+  "hosts": ["macos"],
+  "traits": { "editor": false, "server": false, "csharp": false, "plugins": false },
+  "ignore": ["*.dll", "*.so"],
+  "builds": { "arm64": {
+    "triple": "aarch64-apple-ios",
+    "packages": ["-p", "forge_player", "--bin", "forge-player"],
+    "after": [ { "copy": "${built}/forge-player", "to": "${out}/forge-player" } ]
+  }, "simulator": { "same": "arm64", "triple": "aarch64-apple-ios-sim" } }
+}

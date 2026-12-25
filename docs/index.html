@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RustForgeEngine guide</title>
+<meta name="description" content="An open-source engine for games with a deep economy and a dedicated server. From the first launch to your own modules.">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<header>
+<div><b>RustForgeEngine</b><nav><a href="ru.html">Русский</a><a href="https://github.com/horke-root/rustforge">GitHub</a></nav></div>
+<h1>RustForgeEngine guide</h1>
+<p>An open-source engine for games with a deep economy and a dedicated server. From the first launch to your own modules.</p>
+<figure><img src="img/economy-dark.png" alt="Two versions of a trade tax compared on the game server, with conclusions in words." width="1600" height="950"><figcaption>Two versions of a trade tax compared on the game server, with conclusions in words.</figcaption></figure>
+</header>
+<div class="page">
+<details class="toc" open><summary>Contents</summary><a href="#directions-of-the-engine">Directions of the engine</a><a href="#installation">Installation</a><a href="#first-game">First game</a><a href="#editor">Editor</a><a href="#project-format">Project format</a><a href="#economy">Economy</a><a href="#live-server">Live server</a><a href="#multiplayer">Multiplayer</a><a href="#scripts">Scripts</a><a href="#graphics">Graphics</a><a href="#language-models">Language models</a><a href="#export-and-platforms">Export and platforms</a><a href="#extending-the-engine">Extending the engine</a><a href="#architecture">Architecture</a><a href="#known-limits">Known limits</a><a href="#function-reference">Function reference</a><a href="#component-reference">Component reference</a><a href="#mcp-tools">MCP tools</a><a href="#license">License</a></details>
+<main>
+<h2 id="directions-of-the-engine">Directions of the engine</h2>
+<ul><li><b>Developed economies.</b> MMO, trading, factories, strategy, survival. Money and items are accounted for by reason, balance is measured and simulated inside the editor.</li><li><b>Server-side operation.</b> The server is a separate program with its own authority. The editor attaches to it, shows the live world and changes it.</li><li><b>Everything is data with a menu.</b> Scenes, ships, prices, shaders and texts are plain files. The same change can be made with the mouse, an editor script or a language model, and Ctrl+Z undoes any of them.</li></ul>
+<p>Regular 2D and 3D games work too. Economy, network, AI and other parts can be switched off.</p>
+<h2 id="installation">Installation</h2>
+<ol><li>Install <a href="https://rustup.rs">Rust</a>. Tested with 1.100. The first build needs several gigabytes of disk.</li><li>For C# scripts install .NET 10 and build the bridge once: <code>dotnet build csharp -c Release -o target/csharp</code>.</li><li>On Linux: <code>sudo apt install libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev</code>.</li><li>Build and open a sample:</li></ol>
+<pre><code>cargo run --release -p forge_editor -- samples/hello3d</code></pre>
+<p>The build produces two programs in <code>target/release</code>: <code>forge</code> (editor and command line) and <code>forge-player</code> (runs a finished game). To keep build files elsewhere set <code>CARGO_TARGET_DIR</code>.</p>
+<h3 id="command-line">Command line</h3>
+<div class="wide"><table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>forge [folder]</code></td><td>Open the editor</td></tr><tr><td><code>forge new folder --template 3d</code></td><td>New project: <code>empty</code>, <code>3d</code>, <code>2d</code>, <code>net</code>, <code>csharp</code></td></tr><tr><td><code>forge check [folder]</code></td><td>Check data: broken references, ranges, repeated ids</td></tr><tr><td><code>forge simulate [folder] --scene file --seconds 10</code></td><td>Play a scene without a window</td></tr><tr><td><code>forge export folder out --for windows,linux,web,android</code></td><td>Finished game. Also <code>--server</code>, <code>--zip</code>, <code>--strict</code>, <code>--rebuild</code>, <code>--debug</code>, <code>--run</code></td></tr><tr><td><code>forge platforms</code></td><td>Target systems and what is missing to build for them</td></tr><tr><td><code>forge serve folder</code></td><td>Preview a web build</td></tr><tr><td><code>forge add name git_url [version]</code>, <code>forge install</code></td><td>Packages</td></tr><tr><td><code>forge mcp [folder]</code></td><td>MCP server for a language model</td></tr><tr><td><code>forge api</code></td><td>Rebuild the reference from code</td></tr></tbody></table></div>
+<h2 id="first-game">First game</h2>
+<pre><code>forge new mygame --template empty
+forge mygame</code></pre>
+<ol><li>In Scene hierarchy press Create and add a floor and a box. The box needs <code>mesh</code>, <code>body</code> and <code>collider</code>, the floor <code>mesh</code> and <code>collider</code>.</li><li>Create <code>spin.py</code> in Files:</li></ol>
+<pre><code>class Spin(Script):
+    speed = 90                      # shown in Properties
+
+    def update(self, dt):
+        self.turn(vec(0, self.speed * dt, 0))
+
+    def touch(self, who):
+        print(&quot;touched by&quot;, who.name)</code></pre>
+<ol start="3"><li>Add a <code>script</code> component to the box and pick the file.</li><li>Press ▶ or F5. Change the file while the game runs: the new code is picked up and field values are kept.</li><li>Stop. The scene returns to what it was before the launch.</li></ol>
+<h2 id="editor">Editor</h2>
+<p><img src="img/play.png" alt="The editor playing a sample" loading="lazy"></p>
+<p>Laid out like Unity: hierarchy on the left, scene and game in the centre, properties on the right, files and log below. Tabs can be dragged, and the arrangement is remembered. Ready layouts exist for scene work, data, debugging and server.</p>
+<div class="wide"><table><thead><tr><th>Keys</th><th>Action</th></tr></thead><tbody><tr><td>Ctrl+K</td><td>Find anything: a record, field, file, entity, command</td></tr><tr><td>Ctrl+S, Ctrl+Z, Ctrl+Y</td><td>Save, undo, redo. One history for all files</td></tr><tr><td>W, E, R, G, F</td><td>Move, rotate, scale, grid, focus on selection</td></tr><tr><td>Ctrl+D, Delete</td><td>Duplicate, delete</td></tr><tr><td>Ctrl+Shift+F</td><td>Search window</td></tr><tr><td>F5, F6, F10</td><td>Play, pause, single frame</td></tr><tr><td>F1</td><td>Help with every key</td></tr></tbody></table></div>
+<p><b>Search</b> takes plain words or a condition: <code>hp&gt;500</code>, <code>price&lt;=20</code>. It covers names, numbers, texts and code.</p>
+<p><b>Problems</b> collects errors: a missing item, a number out of range. A click leads to the place.</p>
+<h3 id="game-data">Game data</h3>
+<p><img src="img/world-map.png" alt="Records of a table shown as a map" loading="lazy"></p>
+<p>Game data shows every table described in the project file as a table, cards, a form or a map with links. Above a numeric column there is an action for all visible rows at once: multiply, add, change by percent, set. A reference to another table is chosen from a list, and renaming a record fixes every reference.</p>
+<h3 id="shader-graph">Shader graph</h3>
+<p><img src="img/shader-graph.png" alt="Shader built from blocks" loading="lazy"></p>
+<p>Create <code>name.shader.json</code> and connect blocks. The sphere shows the result, and the scene changes at once. &quot;Setting&quot; blocks expose a value in the object's properties, so one shader can look different on each object. See <code>samples/shader</code>.</p>
+<h3 id="your-own-windows">Your own windows</h3>
+<p>A file <code>editor/name.py</code> in the project becomes an editor window:</p>
+<pre><code>title = &quot;Price raise&quot;
+tables = [&quot;items&quot;]
+much = 10
+
+def draw():
+    global much
+    much = ui.slider(&quot;Add&quot;, much, 1, 100)
+    if ui.button(&quot;Raise prices&quot;):
+        # All together: one undo step.
+        ed.edit(f&quot;Prices up by {much}&quot;, [{&quot;table&quot;: &quot;items&quot;, &quot;id&quot;: r.id, &quot;key&quot;: &quot;price&quot;, &quot;value&quot;: r.value.price + much} for r in ed.rows(&quot;items&quot;)])</code></pre>
+<p>Besides <code>draw</code> a plugin may have <code>preview(table, id)</code> to show a record in 3D and <code>actions</code> that a language model may call too. A plugin sees only the project, not the disk or the network.</p>
+<h2 id="project-format">Project format</h2>
+<p>A project is a folder with <code>forge.project.json</code>. Everything is text, so Git shows readable differences.</p>
+<pre><code>forge.project.json    description
+forge.lock.json       exact package versions, keep in Git
+*.scene.json          scenes           *.prefab.json   prefabs
+*.py, *.cs            scripts          *.graph.json    visual scripts
+*.wesl, *.wgsl        shaders          editor/*.py     editor windows
+.forge/  packages/    working files, keep out of Git</code></pre>
+<pre><code>{
+  &quot;format&quot;: &quot;forge.project/1&quot;,
+  &quot;name&quot;: &quot;My game&quot;,
+  &quot;main&quot;: &quot;main.scene.json&quot;,
+  &quot;modules&quot;: { &quot;physics2d&quot;: false },
+  &quot;settings&quot;: { &quot;graphics&quot;: { &quot;quality&quot;: &quot;auto&quot;, &quot;api&quot;: &quot;auto&quot; }, &quot;input&quot;: { &quot;jump&quot;: [&quot;Space&quot;, &quot;PadSouth&quot;] } },
+  &quot;data&quot;: [ {
+    &quot;id&quot;: &quot;items&quot;, &quot;file&quot;: &quot;data/items.json&quot;, &quot;title&quot;: &quot;Items&quot;, &quot;view&quot;: &quot;table&quot;,
+    &quot;fields&quot;: [
+      { &quot;key&quot;: &quot;name&quot;, &quot;type&quot;: &quot;text&quot;, &quot;title&quot;: &quot;Name&quot; },
+      { &quot;key&quot;: &quot;price&quot;, &quot;type&quot;: &quot;int&quot;, &quot;min&quot;: 0, &quot;unit&quot;: &quot;cr&quot; }
+    ]
+  } ],
+  &quot;run&quot;: [ { &quot;name&quot;: &quot;Server and player&quot;, &quot;steps&quot;: [
+    { &quot;name&quot;: &quot;Server&quot;, &quot;cmd&quot;: &quot;server.exe&quot;, &quot;ready&quot;: &quot;ready&quot; },
+    { &quot;name&quot;: &quot;Player&quot;, &quot;cmd&quot;: &quot;client.exe&quot;, &quot;embed&quot;: &quot;My game&quot; }
+  ] } ]
+}</code></pre>
+<ul><li><code>data</code>: tables for which the editor builds menus. The files may belong to a game on any engine.</li><li><code>run</code>: ways to launch. The next step waits for the <code>ready</code> text in the previous one's output. <code>embed</code> is a part of the window title to show inside the editor (Windows only).</li><li><code>required</code>: a record without this field is an error.</li><li><code>live</code>: servers the editor watches. Keys are never stored here.</li><li>An unknown field in the description is an error, so a typo does not pass silently.</li></ul>
+<p><code>run</code> commands execute with your rights when you press the button. Read them before running someone else's project.</p>
+<p>A scene is a list of entities with components. Only values that differ from the defaults are written:</p>
+<pre><code>{ &quot;format&quot;: &quot;forge.scene/1&quot;, &quot;entities&quot;: [
+  { &quot;id&quot;: &quot;box&quot;, &quot;name&quot;: &quot;Box&quot;, &quot;parent&quot;: &quot;room&quot;,
+    &quot;components&quot;: { &quot;transform&quot;: { &quot;position&quot;: [0, 1, 0] }, &quot;mesh&quot;: { &quot;shape&quot;: &quot;box&quot; }, &quot;body&quot;: {} } }
+] }</code></pre>
+<p><code>&quot;prefab&quot;: &quot;enemy.prefab.json&quot;</code> inserts a prefab, and <code>components</code> next to it override its fields.</p>
+<h2 id="economy">Economy</h2>
+<p><img src="img/economy.png" alt="A trade tax sweep in the economy window" loading="lazy"></p>
+<h3 id="accounting">Accounting</h3>
+<p>Your game tells the engine about every appearance and disappearance of money and items, and why.</p>
+<pre><code>class Shop(Script):
+    def sell(self, d):
+        price = forge.knob(&quot;ore.price&quot;, 10, 1, 100)
+        forge.deal(d.who, &quot;ore&quot;, -d.n, d.n * price, &quot;sale&quot;)
+    def update(self, dt):
+        forge.active(&quot;Ann&quot;, &quot;trading&quot;, dt)
+        forge.gauge(&quot;money.each&quot;, &quot;Per player&quot;, &quot;Money&quot;, self.gold)</code></pre>
+<div class="wide"><table><thead><tr><th>Function</th><th>Meaning</th></tr></thead><tbody><tr><td><code>flow(what, reason, amount, player?)</code></td><td>Money or an item appeared (above zero) or disappeared (below zero)</td></tr><tr><td><code>deal(player, item, count, sum, reason, with_player?)</code></td><td>Bought (count above zero) or sold (below) for this sum</td></tr><tr><td><code>improve(player, item, sum, reason)</code></td><td>Money put into an item already owned, such as a repair. Joins its cost</td></tr><tr><td><code>active(player, activity, seconds)</code></td><td>Time spent doing something</td></tr><tr><td><code>gauge(id, title, group, value)</code></td><td>A measurement for the charts, once per game minute</td></tr><tr><td><code>knob(name, default, min, max)</code></td><td>A balance number that can be turned from the editor. Returns the current value</td></tr></tbody></table></div>
+<p>Each reason has a role, set in the project:</p>
+<pre><code>&quot;settings&quot;: { &quot;economy&quot;: {
+  &quot;money&quot;: &quot;money&quot;, &quot;scene&quot;: &quot;economy.scene.json&quot;,
+  &quot;roles&quot;: { &quot;sale&quot;: &quot;sale&quot;, &quot;purchase&quot;: &quot;capital&quot;, &quot;repair&quot;: &quot;upkeep&quot; },
+  &quot;rules&quot;: { &quot;styles&quot;: [ { &quot;id&quot;: &quot;trader&quot;, &quot;title&quot;: &quot;Trader&quot;, &quot;acts&quot;: [ &quot;trading&quot; ], &quot;share&quot;: 0.5 } ] },
+  &quot;limits&quot;: { &quot;inflation&quot;: 10, &quot;low&quot;: 0.5, &quot;high&quot;: 1.5 }
+} }</code></pre>
+<div class="wide"><table><thead><tr><th>Role</th><th>Effect on net income</th></tr></thead><tbody><tr><td><code>earn</code>, <code>reward</code></td><td>Plus</td></tr><tr><td><code>sale</code></td><td>Plus, minus the cost of the goods</td></tr><tr><td><code>upkeep</code></td><td>Minus</td></tr><tr><td><code>capital</code></td><td>Becomes the cost of the item</td></tr><tr><td><code>convert</code></td><td>Cost moves into the new item</td></tr><tr><td><code>progress</code></td><td>Not subtracted: this is development</td></tr><tr><td><code>exchange</code></td><td>Not income</td></tr></tbody></table></div>
+<h3 id="how-balance-is-judged">How balance is judged</h3>
+<ol><li><b>The measure is net income per active minute.</b> Revenue minus cost of goods minus upkeep.</li><li><b>Getting your investment back is not income.</b> The diary remembers what each item cost. If the cost is unknown, the revenue is shown on its own line.</li><li><b>One number per player first, then the median.</b> A single cheater does not move it.</li><li><b>Play style is decided by time, not by income.</b> Otherwise only lucky days would count as &quot;trader&quot;.</li><li><b>A corridor of 0.8 to 1.25</b> relative to the most popular style. With fewer than five players the report says there is not enough data.</li><li><b>Small steps.</b> A suggested change is at most 1.25 times at once, and under 4% is left alone.</li></ol>
+<h3 id="the-economy-window">The economy window</h3>
+<p><b>Now on the server.</b> Conclusions in words, income by play style, charts, and where money comes from and goes.</p>
+<p><b>What if.</b> The server plays several hours in seconds. Compare your unsaved edits and up to six values of one number. The <code>≈</code> sign means the difference is smaller than random noise. You can also state the result you want, and the window suggests the value and a safe step towards it.</p>
+<p>As an example, three game hours with 14 test players and four tax levels took 36 seconds on a Ryzen 5 5600.</p>
+<p><b>Why the server does the simulation.</b> Formulas copied into an editor drift away from the game. Here the forecast uses the same rules as the live world, and that world is not changed.</p>
+<p>For a game on this engine <code>scene</code> names the scene to simulate, and your scripts put test players into it. Repeated runs and starting from a copy of the live world are up to the server: Dominion's C# server has both, the engine's own server does not yet. Check forecasts against real players.</p>
+<h2 id="live-server">Live server</h2>
+<p><img src="img/server.png" alt="Players on a live server" loading="lazy"></p>
+<p>In <code>forge.project.json</code>:</p>
+<pre><code>&quot;live&quot;: [ { &quot;name&quot;: &quot;My server&quot;, &quot;url&quot;: &quot;http://127.0.0.1:7801/forge&quot;, &quot;run&quot;: &quot;Server&quot;, &quot;content&quot;: &quot;content&quot; } ]</code></pre>
+<ul><li><code>run</code>: the launch profile that starts this server. Pass <code>&quot;env&quot;: { &quot;FORGE_LIVE_KEY&quot;: &quot;${liveKey}&quot; }</code> in its step: the editor makes up a new key every time.</li><li><code>content</code>: the folder with tables the server understands. Unsaved edits from it can be sent to a simulation.</li></ul>
+<p>A remote server is added with the ➕ Server button. Its key is kept in <code>~/.forge/live.json</code> on your machine. Over a network only <code>https</code> is accepted; without TLS use an SSH tunnel.</p>
+<p>The Server window has state, tables, balance numbers, actions and a log. A cell with ✏ is edited by double click. A dangerous action asks twice.</p>
+<p>A server on this engine, <code>forge-player --server</code>, opens the entrance when <code>FORGE_LIVE_KEY</code> is set. The port comes from <code>FORGE_LIVE_PORT</code> or <code>settings.live.port</code>, normally 7801, on this computer only.</p>
+<h3 id="live-server-protocol">Live server protocol</h3>
+<p><code>forge.live/1</code>: <code>POST /forge</code> with <code>Authorization: Bearer key</code> and a JSON body up to 8 MB. The answer is <code>{&quot;ok&quot;: …}</code> or <code>{&quot;error&quot;: &quot;text&quot;}</code>. Requests with an <code>Origin</code> header are refused, so a web page cannot reach the server. Any language will do.</p>
+<div class="wide"><table><thead><tr><th><code>op</code></th><th>Fields</th><th>Answer</th></tr></thead><tbody><tr><td><code>hello</code></td><td></td><td>name, <code>tables</code>, <code>actions</code>, <code>knobs</code>, <code>economy</code>, <code>simulate</code></td></tr><tr><td><code>status</code></td><td></td><td>pairs of title and value</td></tr><tr><td><code>rows</code></td><td><code>table</code>, <code>filter</code>, <code>limit</code></td><td><code>rows</code>, <code>total</code></td></tr><tr><td><code>set</code></td><td><code>table</code>, <code>id</code>, <code>key</code>, <code>value</code></td><td></td></tr><tr><td><code>act</code></td><td><code>action</code>, <code>args</code></td><td>text</td></tr><tr><td><code>tune</code></td><td><code>key</code>, <code>value</code></td><td></td></tr><tr><td><code>log</code></td><td><code>since</code></td><td>lines <code>n</code>, <code>at</code>, <code>text</code></td></tr><tr><td><code>economy</code></td><td></td><td><code>history</code>, <code>flows</code>, <code>notes</code>, <code>analytics</code></td></tr><tr><td><code>simulate</code></td><td><code>hours</code>, <code>from</code>, <code>seed</code>, <code>repeat</code>, <code>players</code>, <code>variants</code></td><td>job number</td></tr><tr><td><code>job</code>, <code>cancel</code></td><td><code>id</code></td><td><code>state</code>, <code>done</code>, <code>variants</code></td></tr></tbody></table></div>
+<p>A table column has <code>key</code>, <code>title</code>, <code>type</code>, <code>edit</code>, <code>min</code>, <code>max</code>, <code>help</code>, <code>ref</code>.</p>
+<h2 id="multiplayer">Multiplayer</h2>
+<p>The server decides. The client sends only input, predicts its own movement by the same rules and corrects itself from snapshots. Hits are checked in the past the shooter actually saw.</p>
+<pre><code>class Server(Script):
+    port = 7790
+    def start(self):
+        forge.host_game(self.port, &quot;player.prefab.json&quot;, public=False, speed=8)
+    def joined(self, p): print(&quot;joined&quot;, p.name)
+    def left(self, p): print(&quot;left&quot;, p.id)</code></pre>
+<p>Try it with <code>samples/arena</code>:</p>
+<pre><code>forge-player samples/arena --server --scene server.scene.json
+forge-player samples/arena</code></pre>
+<p>The protocol is the engine's own UDP and has <b>no encryption</b>. Movement prediction knows only about static boxes. A browser cannot use it, since browsers give no access to UDP.</p>
+<h2 id="scripts">Scripts</h2>
+<p>A script is a <code>script</code> component with a file. Files reload while the game runs.</p>
+<div class="wide"><table><thead><tr><th>Language</th><th>When</th></tr></thead><tbody><tr><td>Visual graph</td><td>Simple logic without code. Turns into Python</td></tr><tr><td>Python</td><td>Almost everything. Sandboxed, nothing to install, works on every platform</td></tr><tr><td>C#</td><td>Heavy calculations and big logic. Players need .NET 10. Full rights</td></tr><tr><td>C, C++, Rust, Zig</td><td>Ready libraries and top speed, through <code>sdk/forge.h</code>. Full rights</td></tr></tbody></table></div>
+<h3 id="python">Python</h3>
+<p>A script is a class derived from <code>Script</code>. What the class lacks is looked up on its entity, so <code>self.pos += self.forward * dt</code> moves it.</p>
+<ul><li>Read and write: <code>pos</code>, <code>rot</code>, <code>scale</code>, <code>vel</code>, <code>parent</code>. Read only: <code>name</code>, <code>forward</code>, <code>world_pos</code>, <code>children</code>, <code>alive</code>, <code>grounded</code>.</li><li>Called by the engine: <code>start</code>, <code>update(dt)</code>, <code>touch(who)</code>, <code>arrived</code>, and any name sent with <code>forge.send(entity, &quot;hit&quot;, power=3)</code>.</li><li>Another entity is taken by name: <code>entity(&quot;Board&quot;).set(&quot;ui&quot;, text=&quot;Done&quot;)</code>.</li><li>Shared code lives next to it: <code>from helper import double</code>.</li></ul>
+<p>This is the engine's own interpreter, not CPython. Classes, exceptions, generators, f-strings, <code>match</code>, slices, <code>math</code> and <code>random</code> work. There is no <code>async</code>, <code>eval</code>, files, network or pip packages. A call longer than 1.5 seconds or above 512 MB is stopped with an error, and the game goes on.</p>
+<p>Click a line number in the code tab to set a breakpoint: the game freezes and the debugger shows the stack and variables.</p>
+<h3 id="c">C#</h3>
+<pre><code>public class Spin : Behaviour
+{
+    public float Speed = 90;
+    public override void Update(float dt) =&gt; Entity.Do(&quot;turn&quot;, new Vec(0, Speed * dt, 0));
+    void Hit(int power) =&gt; Engine.Print($&quot;{Entity.Name}: {power}&quot;);
+}</code></pre>
+<p>One file, one class, no project file. Tested on Windows only.</p>
+<h3 id="background-jobs">Background jobs</h3>
+<p>Long calculations go to other cores and do not hold the frame:</p>
+<pre><code>class Market(Script):
+    def start(self):
+        forge.job_each(&quot;calc.py&quot;, &quot;income&quot;, self.cities, answer=&quot;done&quot;)
+    def done(self, d):
+        if d.error: print(d.error)
+        else: self.total = sum(d.result)</code></pre>
+<p>A job receives a copy of the data and has no access to the world, so there are no locks. Copying has a price: do sub-millisecond work in place. Jobs use a quarter of the cores, four at most. In a browser they run in the same thread.</p>
+<h2 id="graphics">Graphics</h2>
+<p><img src="img/raytracing.png" alt="Ray-traced light: the shadow is coloured by the red wall" loading="lazy"></p>
+<p>Vulkan by default, DirectX 12 on request (<code>&quot;api&quot;</code> in <code>settings.graphics</code>). DirectX 12 builds shaders for the first 4 to 8 seconds of every launch and shows an empty picture meanwhile.</p>
+<ul><li>PBR materials, dynamic shadows, reflections, bloom, fog, atmosphere, automatic LOD.</li><li><b>GPU-driven rendering</b> turns on by itself. A scene of 20,000 separate objects takes 6 ms per frame on an RTX 5050 at 1280×720.</li><li><b>Quality</b> levels up to <code>ultra</code>; <code>auto</code> picks one for the machine.</li><li><b>Ray tracing and global illumination</b>: build with <code>--features raytracing</code>, set <code>&quot;raytracing&quot;: true</code> and quality <code>ultra</code>. The sun and glowing objects give light, lamps do not yet. Without DLSS there is visible grain.</li><li><b>Virtual geometry</b>: build with <code>--features virtual_geometry</code>, Vulkan only. It turns off ambient occlusion and screen reflections.</li></ul>
+<h3 id="upscaling">Upscaling</h3>
+<pre><code>&quot;graphics&quot;: { &quot;upscale&quot;: &quot;quality&quot;, &quot;upscaler&quot;: &quot;auto&quot; }</code></pre>
+<div class="wide"><table><thead><tr><th><code>upscale</code></th><th>Scene is smaller than the screen, per side</th></tr></thead><tbody><tr><td><code>ultra</code></td><td>1.3 times</td></tr><tr><td><code>quality</code></td><td>1.5</td></tr><tr><td><code>balanced</code></td><td>1.7</td></tr><tr><td><code>performance</code></td><td>2</td></tr></tbody></table></div>
+<p>FSR 1 is built in and works everywhere. DLSS needs NVIDIA's closed SDK: download it, accept its license yourself, set <code>DLSS_SDK</code> and <code>VULKAN_SDK</code>, and build with <code>--features dlss</code>. This path has never been run with the real SDK. XeSS is not connected. If the chosen one is missing, FSR is used and the log says why.</p>
+<h2 id="language-models">Language models</h2>
+<h3 id="a-model-controls-the-engine-mcp">A model controls the engine: MCP</h3>
+<pre><code>{ &quot;mcpServers&quot;: { &quot;forge&quot;: { &quot;command&quot;: &quot;C:/path/forge.exe&quot;, &quot;args&quot;: [&quot;mcp&quot;, &quot;C:/path/to/project&quot;] } } }</code></pre>
+<p>If the editor has this project open, the model works right in it: you see its edits and can undo them with Ctrl+Z. If not, it works with files and simulation, without screenshots. The usual order: <code>project</code>, <code>search</code> or <code>rows</code>, <code>edit</code>, <code>check</code>, <code>simulate</code>, <code>save</code>.</p>
+<p>The connection stays inside the machine and uses a random key, new at each launch. Paths outside the project are refused. Still, a model may write scripts and start launch profiles, so do not let it read untrusted text in a project. To switch it off: <code>&quot;modules&quot;: { &quot;mcp&quot;: false }</code>.</p>
+<h3 id="a-model-inside-the-game">A model inside the game</h3>
+<pre><code>&quot;ai&quot;: { &quot;models&quot;: { &quot;main&quot;: { &quot;url&quot;: &quot;http://127.0.0.1:1234/v1&quot;, &quot;model&quot;: &quot;qwen&quot;, &quot;keyEnv&quot;: &quot;MY_KEY&quot; } } }</code></pre>
+<p>Any OpenAI-compatible server works: LM Studio, llama.cpp, a cloud. The key itself is never stored in the project, only the name of an environment variable. Requests do not hold the frame.</p>
+<p>The <code>mind</code> component is an autonomous agent with a goal and a list of allowed actions. The model answers by a strict schema, and the engine drops anything not allowed. <b>The model proposes, the rules of the game decide.</b></p>
+<h2 id="export-and-platforms">Export and platforms</h2>
+<pre><code>forge export mygame out --for windows,linux,web,android --zip</code></pre>
+<div class="wide"><table><thead><tr><th>System</th><th>Checked by</th></tr></thead><tbody><tr><td>Windows</td><td>Running on Windows 11, Vulkan and DirectX 12</td></tr><tr><td>Linux</td><td>Running in a Debian 13 virtual machine: editor, game, server. glibc 2.31 or newer</td></tr><tr><td>Web</td><td>Running in Chromium with WebGPU. The player is 39 MB, a third of that with gzip</td></tr><tr><td>Android</td><td>Running in an Android 13 virtual machine. Not on a real phone. Makes APK, not AAB</td></tr><tr><td>macOS, iOS</td><td>Compiler checks only. Building needs a Mac</td></tr></tbody></table></div>
+<ul><li><b>Linux from another system:</b> <code>cargo install cargo-zigbuild</code> and Zig in <code>FORGE_TOOLS/zig</code>.</li><li><b>Web:</b> <code>cargo install wasm-bindgen-cli</code> of the version in <code>Cargo.lock</code>. Preview with <code>forge serve folder</code>.</li><li><b>Android:</b> set <code>ANDROID_NDK_HOME</code>, <code>ANDROID_HOME</code>, <code>JAVA_HOME</code>. For a store use <code>FORGE_KEYSTORE</code> and <code>FORGE_KEYSTORE_PASS</code>.</li></ul>
+<p>C# and C plugins do not work in a browser; C# does not work on phones. Exported data is not encrypted: a player can read it.</p>
+<h2 id="extending-the-engine">Extending the engine</h2>
+<div class="wide"><table><thead><tr><th>Way</th><th>For</th><th>Rights</th></tr></thead><tbody><tr><td>Script or graph</td><td>Game logic</td><td>Python is sandboxed, C# is not</td></tr><tr><td>Editor window <code>editor/*.py</code></td><td>Your own tools</td><td>The project only</td></tr><tr><td>Native plugin</td><td>A ready library, speed</td><td>Full</td></tr><tr><td>Rust module</td><td>A new component or a replacement for a part</td><td>Full, needs your own build</td></tr></tbody></table></div>
+<h3 id="modules">Modules</h3>
+<p><code>&quot;modules&quot;: { &quot;net&quot;: false }</code> switches a module off. The list: <code>physics3d</code>, <code>physics2d</code>, <code>python</code>, <code>csharp</code>, <code>native</code>, <code>nav</code>, <code>net</code>, <code>ai</code>, <code>jobs</code>, <code>animation</code>, <code>terrain</code>, <code>stars</code>, <code>particles</code>, <code>audio</code>, <code>ui</code>, <code>economy</code>, <code>live</code>, <code>mcp</code>. Its components stay in the scene file but do nothing.</p>
+<p>A module is one function:</p>
+<pre><code>pub fn plugin(app: &amp;mut App) {
+    add(app, &quot;spin&quot;, &quot;Spin&quot;, &quot;World&quot;, &quot;Turns an object.&quot;, vec![num(&quot;speed&quot;, &quot;Speed&quot;, 1.0, -50.0, 50.0)],
+        |w, e, p| { w.entity_mut(e).insert(Spin(p.f(&quot;speed&quot;))); },
+        |w, e| { w.entity_mut(e).remove::&lt;Spin&gt;(); });
+    app.add_systems(Update, spin.in_set(Step::Systems));
+}</code></pre>
+<p>Menus, checks, the reference and hints for language models are built from this description. To replace a part, switch the built-in module off and register yours with the same component names.</p>
+<h3 id="packages">Packages</h3>
+<p>A package is a Git repository with <code>forge.package.json</code>:</p>
+<pre><code>{ &quot;name&quot;: &quot;dialogs&quot;, &quot;version&quot;: &quot;1.2.0&quot;, &quot;license&quot;: &quot;MIT&quot;, &quot;needs&quot;: { &quot;ui-kit&quot;: { &quot;git&quot;: &quot;https://example.com/ui-kit.git&quot;, &quot;rev&quot;: &quot;v3&quot; } } }</code></pre>
+<p><code>forge.lock.json</code> remembers the exact commit and license. If two packages need different versions of a third, the engine reports it and does not choose for you. No package code runs during installation.</p>
+<h2 id="architecture">Architecture</h2>
+<pre><code>forge_editor   windows, search, launching, plugins, MCP
+     |
+forge_runtime  scene, graphics, physics, scripts, sound, UI      forge_player  finished game
+     |
+forge_nav  forge_net  forge_ai  forge_live  forge_python
+     |
+forge_core     documents, schemas, undo, search, Git, packages
+
+forge_build    export to different systems, used by the editor only</code></pre>
+<p>Arrows go down only. <code>forge_core</code>, <code>forge_nav</code>, <code>forge_net</code>, <code>forge_ai</code> and <code>forge_live</code> know nothing about Bevy or the GPU and can be used on their own.</p>
+<div class="wide"><table><thead><tr><th>Decision</th><th>Why</th><th>Price</th></tr></thead><tbody><tr><td>Bevy as a base</td><td>ECS, scheduler and a modern renderer under a free license</td><td>Bevy breaks compatibility often, so projects and scripts never see it</td></tr><tr><td>Everything is a document</td><td>One undo, readable Git diffs, equal rights for people, plugins and models</td><td>JSON stays in memory: tens of thousands of records are fine, millions are not</td></tr><tr><td>A schema instead of windows</td><td>A new table or component gets a menu without code</td><td>A generic form is a bit worse than a hand-made one</td></tr><tr><td>One function table for all languages</td><td>A new function appears in Python, C#, C and MCP at once</td><td>Calls go through JSON, microseconds each</td></tr><tr><td>Scripts on the main thread</td><td>Predictable order, no locks</td><td>Tens of thousands of scripted entities hit one core</td></tr><tr><td>Economy and server in the engine</td><td>Accounting from the first day</td><td>The game must name its reasons</td></tr></tbody></table></div>
+<h2 id="known-limits">Known limits</h2>
+<ul><li>The editor has two languages, English and Russian. Engine messages without a translation stay in Russian. Code comments and <code>docs/api.md</code> are in Russian.</li><li>Coordinates are single precision: objects tremble farther than about 10 km from the origin.</li><li>A crash of a game played inside the editor takes the editor down too. Saved edits stay on disk.</li><li>Native plugins and C# have full rights of the program.</li><li>Animation from model files and spatial sound have code but were not tried on a real animated file.</li></ul>
+<h2 id="function-reference">Function reference</h2>
+<p>The same functions work from Python (<code>forge.name</code>), C#, native plugins and MCP. A question mark means the argument may be omitted.</p>
+<div class="wide"><table><thead><tr><th>Function</th><th>What it does</th></tr></thead><tbody><tr><td><code>find(name)</code>, <code>tagged(tag)</code></td><td>An entity by name or id; all entities with a tag</td></tr><tr><td><code>name</code>, <code>alive</code>, <code>children(entity)</code></td><td>Name, whether it still exists, nested entities</td></tr><tr><td><code>parent(entity, new?)</code></td><td>Get or change the parent</td></tr><tr><td><code>spawn(prefab or components, place?, override?)</code></td><td>Create an entity</td></tr><tr><td><code>destroy(entity, after_seconds?)</code></td><td>Remove it with everything nested</td></tr><tr><td><code>get(entity, component)</code>, <code>set(entity, component, fields)</code></td><td>Read a component; change the named fields</td></tr><tr><td><code>show(entity, yes)</code></td><td>Show or hide</td></tr><tr><td><code>pos</code>, <code>rot</code>, <code>scale(entity, new?)</code></td><td>Place, rotation in degrees, size</td></tr><tr><td><code>world_pos(entity)</code>, <code>forward(entity)</code></td><td>Place including parents; where it looks</td></tr><tr><td><code>look_at(entity, point, share?)</code></td><td>Turn towards a point; a share below 1 is smooth</td></tr><tr><td><code>turn(entity, degrees)</code>, <code>move(entity, shift)</code></td><td>Rotate and move along its own axes</td></tr><tr><td><code>vel(entity, new?)</code>, <code>push(entity, impulse)</code></td><td>Speed of a body; push it</td></tr><tr><td><code>ray(from, direction, distance, flat?)</code></td><td>First obstacle: entity, point, normal, distance</td></tr><tr><td><code>walk(entity, speed, jump?)</code>, <code>grounded(entity)</code></td><td>Drive a character this frame; is it on the ground</td></tr><tr><td><code>key(action)</code>, <code>pressed(action)</code>, <code>axis(minus, plus)</code></td><td>Held now; pressed this frame; -1 to 1</td></tr><tr><td><code>mouse()</code>, <code>mouse_ray()</code>, <code>press(key, frames?)</code></td><td>Mouse state; ray under the pointer; press for the player</td></tr><tr><td><code>send(entity, name, data?)</code></td><td>Message to scripts</td></tr><tr><td><code>time()</code>, <code>speed(times)</code></td><td>Seconds since start; slow down or speed up time</td></tr><tr><td><code>open_scene(file)</code>, <code>quit()</code>, <code>log(text)</code></td><td>Scene, exit, console</td></tr><tr><td><code>data(table, id?)</code></td><td>Game data from project tables</td></tr><tr><td><code>save(key, value)</code>, <code>load(key)</code></td><td>Remember between launches</td></tr><tr><td><code>flow</code>, <code>deal</code>, <code>improve</code>, <code>active</code>, <code>gauge</code>, <code>knob</code></td><td><a href="#accounting">Economy</a></td></tr><tr><td><code>job</code>, <code>job_each</code>, <code>job_stop</code>, <code>jobs</code></td><td><a href="#background-jobs">Background jobs</a></td></tr><tr><td><code>go(entity, point)</code>, <code>stop(entity)</code>, <code>path(from, to)</code></td><td>Navigation; <code>arrived</code> is called at the goal</td></tr><tr><td><code>host_game</code>, <code>join_game</code>, <code>net_input</code>, <code>net_me</code>, <code>net_leave</code></td><td><a href="#multiplayer">Multiplayer</a></td></tr><tr><td><code>ask_ai(question, answer?, settings?)</code></td><td>Ask a model without waiting; the answer comes as a call</td></tr><tr><td><code>ground(x, z)</code></td><td>Terrain height</td></tr><tr><td><code>play(entity, file, settings?)</code>, <code>volume(group, level)</code></td><td>Sound</td></tr></tbody></table></div>
+<h2 id="component-reference">Component reference</h2>
+<p>Generated from the engine code. Defaults are shown after each field.</p>
+<div class="wide"><table><thead><tr><th>Component</th><th>What it is</th><th>Fields and defaults</th></tr></thead><tbody><tr><td><code>transform</code></td><td>Place, rotation and size</td><td><code>position</code> [0.0,0.0,0.0], <code>rotation</code> [0.0,0.0,0.0], <code>scale</code> [1.0,1.0,1.0]</td></tr><tr><td><code>stream</code></td><td>A prefab that appears near the camera and vanishes far away: for big worlds</td><td><code>scene</code> &quot;&quot;, <code>radius</code> 200.0</td></tr><tr><td><code>tag</code></td><td>Words for search from scripts</td><td><code>tags</code> &quot;&quot;</td></tr><tr><td><code>mesh</code></td><td>A simple shape: box, sphere, plane and others</td><td><code>shape</code> &quot;box&quot;, <code>size</code> [1.0,1.0,1.0], <code>detail</code> 32, <code>seed</code> 1, <code>shadows</code> true</td></tr><tr><td><code>material</code></td><td>Physically based material</td><td><code>color</code> &quot;#CCCCCC&quot;, <code>metallic</code> 0.0, <code>roughness</code> 0.6, <code>emissive</code> &quot;#000000&quot;, <code>glow</code> 1.0, <code>alpha</code> 1.0, <code>blend</code> &quot;auto&quot;, <code>texture</code> &quot;&quot;, <code>normal</code> &quot;&quot;, <code>surface</code> &quot;&quot;, <code>tiling</code> 1.0, <code>clearcoat</code> 0.0, <code>transmission</code> 0.0, <code>unlit</code> false, <code>twoSided</code> false, <code>shader</code> &quot;&quot;, <code>params</code> {}</td></tr><tr><td><code>model</code></td><td>A glTF file with its materials and animation</td><td><code>file</code> &quot;&quot;, <code>shadows</code> true, <code>dense</code> false</td></tr><tr><td><code>lod</code></td><td>Simplified shape at a distance, made automatically</td><td><code>near</code> 60.0, <code>far</code> 0.0, <code>keep</code> 0.25</td></tr><tr><td><code>scatter</code></td><td>Many copies in a volume: asteroids, a forest, debris</td><td><code>count</code> 50, <code>area</code> &quot;ball&quot;, <code>size</code> [50.0,10.0,50.0], <code>small</code> 0.5, <code>big</code> 2.0, <code>file</code> &quot;&quot;, <code>color</code> &quot;#6B625A&quot;, <code>seed</code> 1, <code>ground</code> false, <code>slope</code> 90.0, <code>low</code> -100000.0, <code>high</code> 100000.0, <code>gap</code> 0.0, <code>patches</code> 0.0, <code>patch</code> 40.0, <code>lean</code> 0.0</td></tr><tr><td><code>light</code></td><td>Sun, lamp, spotlight or glowing panel</td><td><code>kind</code> &quot;point&quot;, <code>color</code> &quot;#FFFFFF&quot;, <code>power</code> 1.0, <code>range</code> 30.0, <code>angle</code> 35.0, <code>size</code> [2.0,1.0,0.0], <code>shadows</code> true</td></tr><tr><td><code>camera</code></td><td>The eyes of the game, 3D or 2D</td><td><code>kind</code> &quot;3d&quot;, <code>fov</code> 60.0, <code>height</code> 10.0, <code>near</code> 0.1, <code>far</code> 5000.0, <code>order</code> 0, <code>exposure</code> 9.7, <code>bloom</code> 0.15, <code>tone</code> &quot;agx&quot;, <code>smooth</code> &quot;auto&quot;, <code>ao</code> true, <code>reflections</code> false, <code>contact</code> false, <code>focus</code> 0.0, <code>blur</code> 0.0</td></tr><tr><td><code>environment</code></td><td>Background, ambient light and fog, one per scene</td><td><code>sky</code> &quot;color&quot;, <code>background</code> &quot;#1B1E24&quot;, <code>ambient</code> &quot;#FFFFFF&quot;, <code>power</code> 1.0, <code>fog</code> 0.0, <code>fogColor</code> &quot;#8A93A0&quot;</td></tr><tr><td><code>sky</code></td><td>A sphere around the camera with your shader</td><td><code>shader</code> &quot;&quot;, <code>params</code> {}</td></tr><tr><td><code>sprite</code></td><td>A picture for 2D games, with frames in a grid</td><td><code>image</code> &quot;&quot;, <code>size</code> [1.0,1.0,0.0], <code>color</code> &quot;#FFFFFF&quot;, <code>columns</code> 1, <code>rows</code> 1, <code>first</code> 0, <code>last</code> 0, <code>fps</code> 8.0, <code>flip</code> false, <code>pixel</code> false, <code>tile</code> 0.0</td></tr><tr><td><code>label</code></td><td>Text in the world, for 2D</td><td><code>text</code>, <code>size</code> 0.5, <code>color</code> &quot;#FFFFFF&quot;</td></tr><tr><td><code>body</code></td><td>An object that obeys physics</td><td><code>kind</code> &quot;dynamic&quot;, <code>mass</code> 1.0, <code>gravity</code> 1.0, <code>drag</code> 0.0, <code>spinDrag</code> 0.05, <code>noTurn</code> false, <code>precise</code> false</td></tr><tr><td><code>collider</code></td><td>Something to bump into</td><td><code>shape</code> &quot;auto&quot;, <code>size</code> [1.0,1.0,1.0], <code>offset</code> [0.0,0.0,0.0], <code>friction</code> 0.5, <code>bounce</code> 0.0, <code>sensor</code> false</td></tr><tr><td><code>character</code></td><td>Walks, jumps and climbs steps</td><td><code>speed</code> 5.0, <code>jump</code> 6.0, <code>gravity</code> 18.0, <code>step</code> 0.35, <code>slope</code> 50.0, <code>keys</code> true</td></tr><tr><td><code>body2d</code></td><td>Physics body in 2D</td><td><code>kind</code> &quot;dynamic&quot;, <code>mass</code> 1.0, <code>gravity</code> 1.0, <code>drag</code> 0.0, <code>spinDrag</code> 0.05, <code>noTurn</code> false, <code>precise</code> false</td></tr><tr><td><code>collider2d</code></td><td>Collisions in 2D</td><td><code>shape</code> &quot;auto&quot;, <code>size</code> [1.0,1.0,1.0], <code>offset</code> [0.0,0.0,0.0], <code>friction</code> 0.5, <code>bounce</code> 0.0, <code>sensor</code> false</td></tr><tr><td><code>script</code></td><td>Code in Python, C# or a graph</td><td><code>file</code> &quot;&quot;, <code>params</code> {}, <code>client</code> false</td></tr><tr><td><code>navmap</code></td><td>The area where agents look for a path, built from colliders</td><td><code>size</code> [60.0,20.0,60.0], <code>cell</code> 0.4, <code>climb</code> 0.5, <code>radius</code> 0.4</td></tr><tr><td><code>agent</code></td><td>Walks over the navigation map and avoids others</td><td><code>speed</code> 3.0, <code>radius</code> 0.4</td></tr><tr><td><code>mind</code></td><td>An agent driven by a language model</td><td><code>goal</code>, <code>model</code> &quot;&quot;, <code>every</code> 5.0, <code>actions</code></td></tr><tr><td><code>animator</code></td><td>Plays a clip from a model file with smooth transitions</td><td><code>clip</code> &quot;&quot;, <code>speed</code> 1.0, <code>blend</code> 0.25, <code>loop</code> true</td></tr><tr><td><code>ik</code></td><td>Pulls the end of a bone chain to a goal</td><td><code>tip</code> &quot;&quot;, <code>target</code> &quot;&quot;, <code>bones</code> 2, <code>weight</code> 1.0</td></tr><tr><td><code>motion</code></td><td>Moves, spins or swings without code</td><td><code>spin</code> [0.0,0.0,0.0], <code>sway</code> [0.0,0.0,0.0], <code>period</code> 2.0, <code>ease</code> &quot;smooth&quot;</td></tr><tr><td><code>terrain</code></td><td>Endless land from a seed, loaded around the camera</td><td><code>seed</code> 1, <code>height</code> 40.0, <code>scale</code> 160.0, <code>octaves</code> 6, <code>ridge</code> 0.4, <code>flat</code> 0.35, <code>chunk</code> 64.0, <code>view</code> 6, <code>cells</code> 48, <code>low</code> &quot;#5E6B3A&quot;, <code>steep</code> &quot;#6A625A&quot;, <code>high</code> &quot;#E8EAEE&quot;, <code>solid</code> true</td></tr><tr><td><code>stars</code></td><td>The real night sky</td><td><code>exposure</code> 1.0, <code>twinkle</code> 0.5, <code>radius</code> 7.0</td></tr><tr><td><code>particles</code></td><td>Fire, smoke, sparks, engine trails</td><td><code>rate</code> 60.0, <code>burst</code> 0, <code>life</code> 1.5, <code>speed</code> 2.0, <code>spread</code> 25.0, <code>radius</code> 0.1, <code>gravity</code> [0.0,0.0,0.0], <code>drag</code> 0.0, <code>size</code> 0.2, <code>endSize</code> 0.0, <code>color</code> &quot;#FFB45A&quot;, <code>endColor</code> &quot;#FF3A0000&quot;, <code>glow</code> 4.0, <code>blend</code> &quot;add&quot;, <code>local</code> false, <code>texture</code> &quot;&quot;, <code>limit</code> 5000</td></tr><tr><td><code>audio</code></td><td>Plays a file, in space or everywhere</td><td><code>file</code> &quot;&quot;, <code>volume</code> 1.0, <code>pitch</code> 1.0, <code>loop</code> false, <code>space</code> true, <code>scale</code> 20.0, <code>group</code> &quot;&quot;, <code>auto</code> true</td></tr><tr><td><code>ui</code></td><td>A screen element; nested ones go inside the parent</td><td><code>kind</code> &quot;panel&quot;, <code>anchor</code> &quot;top-left&quot;, <code>offset</code> [16.0,16.0,0.0], <code>size</code> [0.0,0.0,0.0], <code>text</code> &quot;&quot;, <code>fontSize</code> 20.0, <code>color</code> &quot;#FFFFFF&quot;, <code>background</code> &quot;#00000000&quot;, <code>border</code> &quot;#00000000&quot;, <code>radius</code> 4.0, <code>padding</code> 8.0, <code>flow</code> &quot;column&quot;, <code>gap</code> 6.0, <code>image</code> &quot;&quot;, <code>value</code> 1.0, <code>event</code> &quot;&quot;</td></tr></tbody></table></div>
+<h2 id="mcp-tools">MCP tools</h2>
+<div class="wide"><table><thead><tr><th>Tool</th><th>What it does</th></tr></thead><tbody><tr><td><code>project</code>, <code>files</code>, <code>read</code>, <code>write</code></td><td>About the project; files and their content</td></tr><tr><td><code>edit</code></td><td>Change JSON files in one undo step: <code>set</code>, <code>insert</code>, <code>remove</code>, <code>rename</code>, <code>shift</code></td></tr><tr><td><code>search</code>, <code>rows</code>, <code>record</code>, <code>rename</code></td><td>Find anything; table records; rename with all references</td></tr><tr><td><code>check</code>, <code>undo</code>, <code>redo</code>, <code>save</code>, <code>changes</code></td><td>Validate; history; save; Git differences</td></tr><tr><td><code>components</code>, <code>nodes</code>, <code>functions</code></td><td>What exists: components, graph blocks, script functions</td></tr><tr><td><code>entities</code>, <code>add_entity</code>, <code>remove_entity</code></td><td>Scene contents</td></tr><tr><td><code>simulate</code></td><td>Play a scene without a window and return the log and places</td></tr><tr><td><code>play</code>, <code>stop</code>, <code>pause</code>, <code>step</code>, <code>press</code>, <code>state</code>, <code>call</code></td><td>Control the running game</td></tr><tr><td><code>log</code>, <code>screenshot</code>, <code>profile</code></td><td>See what happened</td></tr><tr><td><code>open</code>, <code>command</code>, <code>plugin</code></td><td>Show something to the person; editor commands; plugin actions</td></tr><tr><td><code>run</code>, <code>build</code></td><td>Launch profiles; export</td></tr><tr><td><code>live</code></td><td>The live server and its economy. A model may edit only a server on this computer</td></tr></tbody></table></div>
+<h2 id="license">License</h2>
+<p>MIT, author horkedai. Libraries and their licenses are listed in <code>NOTICE.md</code>; all of them allow closed commercial games without royalties. Ship that file with your game: <code>forge export</code> puts it there.</p>
+</main>
+</div>
+<script>if (matchMedia("(max-width: 900px)").matches) document.querySelector(".toc").open = false</script>
+</body>
+</html>

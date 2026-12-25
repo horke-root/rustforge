@@ -1,0 +1,8 @@
+[package]
+name = "forge_nav"
+description = "Поиск пути: сетка проходимости, A*, спрямление, толпа."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]

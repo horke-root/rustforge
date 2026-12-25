@@ -1,0 +1,13 @@
+[package]
+name = "forge_live"
+description = "Живой сервер игры в редакторе: протокол forge.live/1, учёт экономики и её разбор."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+ureq = { version = "3", default-features = false, features = ["rustls"] }

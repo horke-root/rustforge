@@ -1,0 +1,10 @@
+[package]
+name = "forge_core"
+description = "Документы, проект, правки с отменой, поиск, схемы. Без графики и без окон."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

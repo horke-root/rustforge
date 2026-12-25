@@ -1,0 +1,29 @@
+{
+  "id": "android", "title": "Android", "pack": "apk", "exe": "",
+  "hosts": ["windows", "linux", "macos"],
+  "traits": { "editor": false, "server": false, "csharp": false, "plugins": false },
+  "ignore": ["*.cs", "*.dll", "*.so", "*.dylib"],
+  "ready": "lib",
+  "tools": [
+    { "id": "ndk", "title": "Android NDK: компилятор C", "file": "toolchains/llvm/prebuilt", "env": ["ANDROID_NDK_HOME", "ANDROID_NDK_ROOT", "LY_NDK_DIR"], "places": ["${sdk}/ndk/*", "${unity}/NDK"], "from": { "file": "source.properties", "after": "Pkg.Revision" }, "min": "26", "how": "Поставьте NDK через Android Studio: SDK Manager, SDK Tools" },
+    { "id": "sdk", "title": "Android SDK", "for": "game", "file": "platforms", "env": ["ANDROID_HOME", "ANDROID_SDK_ROOT"], "places": ["${local}/Android/Sdk", "${home}/Android/Sdk", "${home}/Library/Android/sdk", "${unity}/SDK"], "how": "Поставьте Android Studio или command line tools с https://developer.android.com/studio" },
+    { "id": "buildtools", "title": "Android Build Tools", "for": "game", "file": "aapt2${exe}", "places": ["${sdk}/build-tools/*"], "min": "35", "how": "SDK Manager, SDK Tools, Android SDK Build-Tools" },
+    { "id": "api", "title": "Android Platform", "for": "game", "file": "android.jar", "places": ["${sdk}/platforms/*"], "min": "35", "how": "SDK Manager, SDK Platforms: Android 15 (35) или новее" },
+    { "id": "java", "title": "Java", "for": "game", "file": "bin/keytool${exe}", "env": ["JAVA_HOME"], "places": ["${programs}/Android/Android Studio/jbr", "${programs}/Eclipse Adoptium/*", "${unity}/OpenJDK"], "from": { "file": "release", "after": "JAVA_VERSION=" }, "min": "11", "how": "Поставьте JDK, например Eclipse Temurin, или укажите JAVA_HOME" },
+    { "id": "adb", "title": "ADB: запуск на телефоне", "for": "game", "optional": true, "file": "adb${exe}", "places": ["${sdk}/platform-tools"], "path": true, "how": "SDK Manager, SDK Tools, Android SDK Platform-Tools" }
+  ],
+  "builds": {
+    "arm64-v8a": { "same": "x86_64", "triple": "aarch64-linux-android" },
+    "x86_64": {
+      "triple": "x86_64-linux-android",
+      "packages": ["-p", "forge_player", "--lib"],
+      "env": {
+        "CC_${id}": "${ndk}/toolchains/llvm/prebuilt/${host}/bin/clang${exe}", "CXX_${id}": "${ndk}/toolchains/llvm/prebuilt/${host}/bin/clang++${exe}", "AR_${id}": "${ndk}/toolchains/llvm/prebuilt/${host}/bin/llvm-ar${exe}",
+        "CFLAGS_${id}": "--target=${triple}30", "CXXFLAGS_${id}": "--target=${triple}30",
+        "CARGO_TARGET_${ID}_LINKER": "${ndk}/toolchains/llvm/prebuilt/${host}/bin/clang${exe}",
+        "CARGO_TARGET_${ID}_RUSTFLAGS": "-Clink-arg=--target=${triple}30 -Clink-arg=-Wl,-z,max-page-size=16384 -Clink-arg=-Wl,-z,pack-relative-relocs"
+      },
+      "after": [ { "run": ["${ndk}/toolchains/llvm/prebuilt/${host}/bin/llvm-strip${exe}", "-o", "${out}/lib/${abi}/libforge_game.so", "${built}/libforge_game.so"] } ]
+    }
+  }
+}

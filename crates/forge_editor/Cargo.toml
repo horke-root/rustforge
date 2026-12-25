@@ -1,0 +1,34 @@
+[package]
+name = "forge_editor"
+description = "Редактор Forge, сервер MCP и командная строка."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "forge"
+path = "src/main.rs"
+
+[features]
+raytracing = ["forge_runtime/raytracing"]
+virtual_geometry = ["forge_runtime/virtual_geometry"]
+dlss = ["forge_runtime/dlss"]
+lua = ["forge_runtime/lua"]
+
+[dependencies]
+bevy.workspace = true
+bevy_egui.workspace = true
+egui_dock = { version = "0.21.1", features = ["serde"] }
+egui_plot = "0.37.0"
+egui_extras = { version = "0.36", default-features = false }
+forge_core.workspace = true
+forge_live.workspace = true
+forge_build.workspace = true
+forge_runtime.workspace = true
+forge_python.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sys-locale = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_JobObjects", "Win32_Security", "Win32_System_Threading"] }
