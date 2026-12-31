@@ -19,6 +19,7 @@ forge_core = { path = "crates/forge_core" }
 forge_build = { path = "crates/forge_build" }
 forge_net = { path = "crates/forge_net" }
 forge_ai = { path = "crates/forge_ai" }
+forge_run = { path = "crates/forge_run" }
 forge_live = { path = "crates/forge_live" }
 forge_python = { path = "crates/forge_python" }
 forge_nav = { path = "crates/forge_nav" }

@@ -67,6 +67,8 @@ pub struct Profile {
     pub name: String,
     pub about: String,
     pub icon: String,
+    /// Значения по умолчанию для ${имя} в аргументах и copies. Плагин или нейросеть может дать свои.
+    pub vars: BTreeMap<String, String>,
     /// Шаги по порядку. Следующий ждёт, пока прошлый не напишет ready или, без ready, не закончится.
     pub steps: Vec<Step>,
 }
@@ -83,6 +85,26 @@ pub struct Step {
     pub ready: String,
     /// Показать окно этой программы внутри редактора: часть заголовка окна.
     pub embed: String,
+    /// Сколько копий программы запустить сразу: число или ${имя}. В аргументах ${n} номер копии с единицы, ${copies} сколько всего.
+    pub copies: String,
+    /// Программа понимает закрытый ввод как «сохрани своё и выйди». При остановке её просят и ждут, а не обрывают.
+    pub leash: bool,
+}
+
+impl Step {
+    /// Больше окон одному компьютеру не поднять, а опечатка в числе не должна его повесить.
+    pub const MOST: usize = 16;
+
+    /// Аргументы каждой копии. Пустое copies: одна.
+    pub fn each(&self, vars: &[(String, String)]) -> Result<Vec<Vec<String>>, String> {
+        let put = |s: &str, vars: &[(String, String)]| vars.iter().fold(s.to_string(), |s, (k, v)| s.replace(&format!("${{{k}}}"), v));
+        let asked = put(&self.copies, vars);
+        let all = if asked.is_empty() { 1 } else { asked.trim().parse::<usize>().ok().filter(|n| (1..=Self::MOST).contains(n)).ok_or_else(|| crate::tf!("{}: копий нужно от 1 до {}, а не «{asked}»", self.name, Self::MOST))? };
+        Ok((1..=all).map(|n| {
+            let own = [("n".to_string(), n.to_string()), ("copies".to_string(), all.to_string())];
+            self.args.iter().map(|a| put(&put(a, &own), vars)).collect()
+        }).collect())
+    }
 }
 
 /// Работающий сервер игры с протоколом forge.live. Ключ в проекте не хранят: он лежит в настройках человека.
@@ -170,4 +192,19 @@ pub fn files(root: &Path, ignore: &[String]) -> Vec<String> {
     go(root, root, ignore, &mut out);
     out.sort();
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_step_starts_several_copies() {
+        let vars = |n: &str| vec![("players".to_string(), n.to_string())];
+        let mut s = Step { args: ["--name", "Игрок ${n}", "--tile", "${n}/${copies}"].map(String::from).into(), ..Default::default() };
+        assert_eq!(s.each(&[]).unwrap(), [["--name", "Игрок 1", "--tile", "1/1"]]);
+        s.copies = "${players}".into();
+        assert_eq!(s.each(&vars("3")).unwrap()[2], ["--name", "Игрок 3", "--tile", "3/3"]);
+        for bad in ["0", "17", "много", "-1"] { assert!(s.each(&vars(bad)).is_err(), "{bad}") }
+        assert!(s.each(&[]).is_err(), "значение не дали");
+    }
 }

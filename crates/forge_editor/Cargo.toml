@@ -23,6 +23,7 @@ egui_plot = "0.37.0"
 egui_extras = { version = "0.36", default-features = false }
 forge_core.workspace = true
 forge_live.workspace = true
+forge_run.workspace = true
 forge_build.workspace = true
 forge_runtime.workspace = true
 forge_python.workspace = true

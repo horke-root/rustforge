@@ -3258,6 +3258,7 @@ dependencies = [
  "forge_core",
  "forge_live",
  "forge_python",
+ "forge_run",
  "forge_runtime",
  "serde",
  "serde_json",
@@ -3304,6 +3305,17 @@ dependencies = [
  "corosensei",
  "indexmap",
  "serde_json",
+]
+
+[[package]]
+name = "forge_run"
+version = "0.1.0"
+dependencies = [
+ "ctrlc",
+ "forge_core",
+ "forge_live",
+ "serde_json",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

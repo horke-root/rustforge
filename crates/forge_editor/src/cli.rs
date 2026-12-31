@@ -5,9 +5,11 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 
 const HELP: &str = "forge [папка]                                редактор
+forge [папка] --menu build                    только окно сборки, рядом с редактором
 forge new папка [--template empty|3d|2d|net|csharp]  новый проект
 forge check [папка]                           проверить данные
 forge simulate [папка] --scene файл --seconds 10 [--press '[[60,\"Space\",5]]']
+forge run папка имя [ключ=значение…]           запуск из проекта без редактора: сервер, несколько клиентов
 forge export папка куда                       собрать готовую игру
              [--for windows,linux,web,android] для каких систем
              [--server] сервер без окна  [--zip] архив  [--strict] не собирать с ошибками в данных
@@ -19,6 +21,7 @@ forge serve папка                             показать игру д�
 forge add имя адрес_git [версия]              подключить пакет
 forge install                                 скачать пакеты из проекта
 forge mcp [папка]                             сервер MCP для нейросети
+forge show [папка]                            показать уже открытый редактор, новый не запускать
 forge api                                     справочник функций и компонентов";
 
 /// Полный путь без «\\\\?\\», который понимают не все программы.
@@ -85,6 +88,8 @@ pub fn run(a: &[String]) -> Option<Result<(), String>> {
         "new" => new(free.first().map(Path::new), &after("--template").unwrap_or("empty".into())),
         "api" => { print!("{}", api()); Ok(()) }
         "check" => here().and_then(|r| check(&r)),
+        "show" => here().and_then(|r| if crate::mcp::show(&r, None, std::time::Duration::ZERO) { Ok(()) } else { Err(tl("редактор с этим проектом не открыт").into()) }),
+        "run" => forge_run::command(&free.iter().map(|x| x.as_str()).collect::<Vec<_>>()),
         "mcp" => here().and_then(|r| crate::mcp::stdio(&r)),
         "simulate" => here().and_then(|r| {
             let p = Project::load(&r)?;

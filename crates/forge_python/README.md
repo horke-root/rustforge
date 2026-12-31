@@ -21,4 +21,4 @@ vm.call(&f, Args::default())?;
 
 **Что будет без него.** Движок собирается без возможности `python`: скрипты на C# и плагины на C работают, на Python и графы нет.
 
-Попробовать: `cargo run -p forge_python --example run файл.py`. Тот же язык в ОС Dominion делает `engine/Forge.Script` на C#: меняя правила языка здесь, проверить и там.
+Попробовать: `cargo run -p forge_python --example run файл.py`.

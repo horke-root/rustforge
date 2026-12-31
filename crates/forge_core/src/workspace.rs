@@ -6,7 +6,7 @@ use crate::schema::{Field, Type};
 use crate::search::{Hit, Query};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::{Instant, SystemTime};
 
@@ -67,9 +67,22 @@ struct Open {
     time: Option<SystemTime>,
     /// Растёт при каждом изменении: окна узнают, что пора перечитать.
     version: u64,
+    /// Кто и в какой версии менял файл последним. Чтение с диска сюда не попадает.
+    marks: BTreeMap<String, u64>,
+    /// Чьи правки ещё не сохранены.
+    hands: BTreeSet<String>,
 }
+impl Open {
+    fn new(body: Body, disk: String, time: Option<SystemTime>, version: u64) -> Open {
+        Open { body, disk, time, version, marks: BTreeMap::new(), hands: BTreeSet::new() }
+    }
+}
+/// Автор правок, пришедших с диска: другая программа, Git, второй агент без редактора.
+pub const DISK: &str = "другая программа";
 
 struct Step {
+    /// Пусто: человек.
+    who: String,
     label: String,
     patches: Vec<(String, Patch)>,
     /// Для слияния движений одного ползунка в один шаг отмены.
@@ -95,6 +108,8 @@ pub struct Workspace {
     version: u64,
     /// Файл изменили и здесь, и на диске: решает человек.
     pub conflicts: HashSet<String>,
+    /// Кто правит сейчас. Пусто: человек. Нейросеть ставит сюда своё имя на время вызова.
+    pub who: String,
 }
 
 const MAX_JSON: u64 = 8 << 20;
@@ -103,7 +118,7 @@ impl Workspace {
     pub fn open(root: impl Into<PathBuf>) -> Result<Workspace, String> {
         let root = root.into();
         let project = Project::load(&root)?;
-        let mut w = Workspace { files: vec![], root, project, open: BTreeMap::new(), undo: vec![], redo: vec![], version: 1, conflicts: HashSet::new() };
+        let mut w = Workspace { files: vec![], root, project, open: BTreeMap::new(), undo: vec![], redo: vec![], version: 1, conflicts: HashSet::new(), who: String::new() };
         w.rescan();
         Ok(w)
     }
@@ -123,7 +138,7 @@ impl Workspace {
             }
             let text = std::fs::read_to_string(&full).map_err(|e| format!("{file}: {e}"))?;
             let body = if file.ends_with(".json") { Body::Json(Doc::parse(text.clone()).map_err(|e| format!("{file}: {e}"))?) } else { Body::Text(text.clone()) };
-            self.open.insert(file.into(), Open { body, disk: text, time: meta.modified().ok(), version: self.version });
+            self.open.insert(file.into(), Open::new(body, text, meta.modified().ok(), self.version));
         }
         Ok(self.open.get_mut(file).unwrap())
     }
@@ -170,7 +185,7 @@ impl Workspace {
                     return Err(e);
                 }
                 let body = if file.ends_with(".json") { Body::Json(Doc::parse(text.clone()).map_err(|e| format!("{file}: {e}"))?) } else { Body::Text(text.clone()) };
-                self.open.insert(file.clone(), Open { body, disk: old, time: None, version: self.version + 1 });
+                self.open.insert(file.clone(), Open::new(body, old, None, self.version + 1));
                 if !self.files.contains(&file) {
                     self.files.push(file.clone());
                     self.files.sort();
@@ -199,6 +214,8 @@ impl Workspace {
         self.version += 1;
         if let Some(o) = self.open.get_mut(file) {
             o.version = self.version;
+            o.marks.insert(self.who.clone(), self.version);
+            o.hands.insert(self.who.clone());
         }
         if file == project::FILE && let Some(p) = self.open.get(file).and_then(|o| Project::parse(o.body.text()).ok()) {
             self.project = p;
@@ -228,21 +245,56 @@ impl Workspace {
         }
         // Протаскивание ползунка или группы предметов: один шаг отмены, а не сотня.
         let single = ops.iter().map(|o| match o { Op::Set { file, path, .. } if !path.ends_with('-') => Some(format!("{file}#{path};")), _ => None }).collect::<Option<String>>();
-        self.redo.clear();
+        self.forget_redo(&ops);
         if let Some(last) = self.undo.last_mut()
             && single.is_some()
             && last.single == single
+            && last.who == self.who
             && last.at.elapsed().as_millis() < 700
         {
             last.patches.extend(patches);
             last.at = Instant::now();
             return Ok(());
         }
-        self.undo.push(Step { label: label.into(), patches, single, at: Instant::now() });
+        let label = if self.who.is_empty() { label.to_string() } else { format!("{}: {label}", self.who) };
+        self.undo.push(Step { who: self.who.clone(), label, patches, single, at: Instant::now() });
         if self.undo.len() > 2000 {
             self.undo.remove(0);
         }
         Ok(())
+    }
+
+    /// Новая правка отменяет возврат: свой весь, чужой только в тех же файлах.
+    fn forget_redo(&mut self, ops: &[Op]) {
+        let mut files: HashSet<String> = ops.iter().map(|o| o.file().to_string()).collect();
+        loop {
+            let (gone, kept): (Vec<Step>, Vec<Step>) = std::mem::take(&mut self.redo).into_iter().partition(|s| s.who == self.who || s.patches.iter().any(|(f, _)| files.contains(f)));
+            self.redo = kept;
+            if gone.is_empty() { return }
+            files.extend(gone.into_iter().flat_map(|s| s.patches).map(|(f, _)| f));
+        }
+    }
+    /// Отмена или возврат только своего шага. Чужую работу поверх него не трогает, а говорит о ней.
+    pub fn travel_mine(&mut self, back: bool) -> Result<Option<String>, String> {
+        let list = if back { &mut self.undo } else { &mut self.redo };
+        let Some(i) = list.iter().rposition(|s| s.who == self.who) else { return Ok(None) };
+        for later in &list[i + 1..] {
+            if let Some((f, _)) = later.patches.iter().find(|(f, _)| list[i].patches.iter().any(|(mine, _)| mine == f)) {
+                let who = if later.who.is_empty() { "человек" } else { &later.who };
+                return Err(format!("{f}: после вашей правки его менял {who}. Прочитайте файл и исправьте новой правкой"));
+            }
+        }
+        let step = list.remove(i);
+        list.push(step);
+        self.travel(back)
+    }
+    /// Кто, кроме названного, менял файл после этой версии.
+    pub fn stranger(&self, file: &str, me: &str, since: u64) -> Option<&str> {
+        self.open.get(file)?.marks.iter().filter(|(w, v)| *w != me && **v > since).max_by_key(|(_, v)| **v).map(|(w, _)| w.as_str())
+    }
+    /// Несохранённые файлы, в которых есть правки этого автора.
+    pub fn unsaved_of(&self, who: &str) -> Vec<String> {
+        self.open.iter().filter(|(_, o)| o.hands.contains(who) && o.body.text() != o.disk).map(|(f, _)| f.clone()).collect()
     }
 
     pub fn undo(&mut self) -> Result<Option<String>, String> {
@@ -277,9 +329,11 @@ impl Workspace {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
         // Сначала рядом, потом на место: оборванная запись не испортит файл.
-        let temp = full.with_extension("forge-tmp");
+        // Имя своё у каждого процесса: двое могут сохранять один файл.
+        let temp = full.with_extension(format!("{}.forge-tmp", std::process::id()));
         std::fs::write(&temp, &text).and_then(|_| std::fs::rename(&temp, &full)).map_err(|e| format!("{file}: {e}"))?;
         o.disk = text;
+        o.hands.clear();
         o.time = std::fs::metadata(&full).and_then(|m| m.modified()).ok();
         self.conflicts.remove(file);
         Ok(())
@@ -312,7 +366,10 @@ impl Workspace {
             }
             let body = if file.ends_with(".json") { match Doc::parse(text.clone()) { Ok(d) => Body::Json(d), Err(_) => continue } } else { Body::Text(text.clone()) };
             (o.body, o.disk) = (body, text);
+            let me = std::mem::replace(&mut self.who, DISK.into());
             self.touch(&file);
+            self.who = me;
+            self.open.get_mut(&file).unwrap().hands.clear();
             changed.push(file);
         }
         // Старая отмена для изменённого снаружи файла больше не подходит.
@@ -610,6 +667,31 @@ mod tests {
         w.edit("Код", vec![Op::Text { file: "a/b.py".into(), text: "x = 1".into() }]).unwrap();
         w.save_all().unwrap();
         assert_eq!(std::fs::read_to_string(dir.join("a/b.py")).unwrap(), "x = 1");
+    }
+
+    #[test]
+    fn authors_do_not_undo_or_miss_each_other() {
+        let mut w = Workspace::open(place("authors")).unwrap();
+        let (a, b) = ("data/items.json", "data/ships.json");
+        let mut set = |w: &mut Workspace, who: &str, f: &str, path: &str, v: Value| { w.who = who.into(); w.edit("правка", vec![Op::set(f, path, v)]).unwrap() };
+        let seen = w.version();
+        set(&mut w, "А", a, "/0/price", json!(7));
+        set(&mut w, "Б", b, "/0/ore", json!("ice"));
+        assert_eq!((w.stranger(a, "Б", seen), w.stranger(a, "А", seen)), (Some("А"), None));
+        assert_eq!(w.stranger(a, "Б", w.version()), None, "прочитал после правки");
+        assert_eq!((w.unsaved_of("А"), w.unsaved_of("Б")), (vec![a.to_string()], vec![b.to_string()]));
+        w.who = "А".into();
+        assert_eq!(w.travel_mine(true).unwrap().as_deref(), Some("А: правка"));
+        assert_eq!(w.doc(b).unwrap().get("/0/ore"), Some(json!("ice")), "чужая правка на месте");
+        set(&mut w, "Б", b, "/0/name", json!("р"));
+        w.who = "А".into();
+        assert!(w.travel_mine(false).unwrap().is_some(), "чужая правка в другом файле не стирает возврат");
+        set(&mut w, "Б", a, "/1/price", json!(9));
+        w.who = "А".into();
+        assert!(w.travel_mine(true).unwrap_err().contains("Б"));
+        assert_eq!(w.doc(a).unwrap().get("/0/price"), Some(json!(7)));
+        w.who = String::new();
+        assert!(w.undo().unwrap().is_some(), "человек отменяет любую последнюю");
     }
 
     #[test]

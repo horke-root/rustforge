@@ -201,6 +201,8 @@ pub struct Ed {
     pub busy: Option<String>,
     pub closing: bool,
     pub quit: bool,
+    /// Открыто одно меню (`--menu build`), а не весь редактор: другие вкладки не открываются, расположение окон не запоминается.
+    pub only: bool,
     pub params: HashMap<String, (std::time::SystemTime, Vec<Field>)>,
 }
 
@@ -226,14 +228,18 @@ pub const SPACES: [&str; 4] = ["Сцена", "Данные", "Сервер", "О
 
 impl Ed {
     pub fn new(root: &Path, scene_image: Handle<Image>, game_image: Handle<Image>) -> Result<Ed, String> {
-        let ws = Workspace::open(root)?;
         let mut prefs = Prefs::load();
-        languages(root);
         let me = root.to_string_lossy().to_string();
         prefs.recent.retain(|r| *r != me && Path::new(r).join(forge_core::project::FILE).exists());
         prefs.recent.insert(0, me);
         prefs.recent.truncate(12);
         prefs.save();
+        Ed::with(root, scene_image, game_image, prefs)
+    }
+    /// То же, но настройки человека уже прочитаны: личные файлы не трогает.
+    pub fn with(root: &Path, scene_image: Handle<Image>, game_image: Handle<Image>, prefs: Prefs) -> Result<Ed, String> {
+        let ws = Workspace::open(root)?;
+        languages(root);
         let old: Session = std::fs::read_to_string(root.join(".forge/session.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         let scene = if ws.files.contains(&old.scene) { old.scene } else { ws.project.main.clone() };
         let start = if ws.project.main.is_empty() && !ws.project.data.is_empty() { tl("Данные") } else { tl("Сцена") };
@@ -242,10 +248,19 @@ impl Ed {
             scene_image, game_image, scene_size: [0, 0], game_size: [0, 0], game_focus: false, game_rect: None, aspect: 0,
             seen: 0, shown: vec![], preview: None, want_preview: false, frame: None, framed: Default::default(), tables: HashMap::new(), codes: HashMap::new(), graphs: HashMap::new(), filters: HashMap::new(), build: Default::default(), live: Default::default(), economy: Default::default(), points: HashMap::new(),
             problems: vec![], problems_at: 0, names: None, found: Default::default(), git: Default::default(), run: Default::default(), plugins: crate::plugins::Plugins::default(), frames: Default::default(),
-            awake: Instant::now(), busy: None, closing: false, quit: false, params: HashMap::new(), ws,
+            awake: Instant::now(), busy: None, closing: false, quit: false, only: false, params: HashMap::new(), ws,
         })
     }
+    /// Оставляет от редактора одно меню и вывод запусков. Сцену не грузит.
+    pub fn menu(&mut self, name: &str) -> Result<(), String> {
+        let t = match name { "build" => Tab::Build, x => return Err(tf!("меню «{x}» нет, есть: build")) };
+        self.dock = DockState::new(vec![t]);
+        self.dock.main_surface_mut().split_below(NodeIndex::root(), 0.7, vec![Tab::Run]);
+        (self.only, self.scene, self.pick) = (true, String::new(), Pick::None);
+        Ok(())
+    }
     pub fn remember(&self) {
+        if self.only { return }
         let dir = self.ws.root.join(".forge");
         let _ = std::fs::create_dir_all(&dir);
         // Рабочие файлы редактора в Git не нужны.
@@ -301,6 +316,7 @@ impl Ed {
                 self.dock.set_focused_node_and_surface(p.node_path());
                 continue;
             }
+            if self.only { continue }
             // Документы встают к сцене, служебные окна вниз.
             let low = matches!(tab, Tab::Assets | Tab::Console | Tab::Problems | Tab::Search | Tab::Profiler | Tab::Debugger | Tab::Git | Tab::Run | Tab::History);
             let near = |t: &Tab| if low { matches!(t, Tab::Console | Tab::Assets | Tab::Problems) } else { matches!(t, Tab::Scene | Tab::Game | Tab::Data | Tab::Table(_) | Tab::Code(_)) };

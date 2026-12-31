@@ -48,9 +48,10 @@ function code(src, kind) {
   scan(0, false);
   return out;
 }
+/** Поле also: русские названия для разбора приказов, на экран они не попадают. */
 function values(v, out = []) {
   if (typeof v === "string") cyr.test(v) && out.push(v);
-  else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) { if (!Array.isArray(v) && cyr.test(k)) out.push(k); values(x, out); }
+  else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) { if (k === "also") continue; if (!Array.isArray(v) && cyr.test(k)) out.push(k); values(x, out); }
   return out;
 }
 /** Не надписи: правила разбора приказов и подсказка для модели. Игрок их не видит. */

@@ -14,6 +14,7 @@ use state::{COMMANDS, Ed, SPACES, Tab, Tool};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+mod agents;
 mod build;
 mod cli;
 mod code;
@@ -22,6 +23,7 @@ mod economy;
 mod fields;
 mod graph;
 mod live;
+mod live_map;
 mod mcp;
 mod panels;
 mod plugins;
@@ -46,8 +48,17 @@ fn main() -> AppExit {
     };
     let (root, project) = match cli::root(&root).and_then(|r| Ok((r.clone(), Project::load(&r)?))) { Ok(x) => x, Err(e) => { eprintln!("{}", say(e.to_string())); return AppExit::error() } };
 
+    // Одно меню данных не правит, поэтому живёт рядом с открытым редактором: замок и связь с нейросетью остаются ему.
+    let menu = after("--menu");
+    // Редактор на проект один: второй запуск показывает открытое окно и заканчивается.
+    let Some(_only) = (if menu.is_some() { Some(None) } else { mcp::only(&root) }) else {
+        let seen = mcp::show(&root, after("--open").as_deref(), Duration::from_secs(20));
+        println!("{}", if seen { tl("Редактор с этим проектом уже открыт, показываю его") } else { tl("Редактор с этим проектом уже открыт") });
+        return AppExit::Success;
+    };
+
     let mut app = App::new();
-    app.add_plugins(forge_runtime::base(&root, &project, &format!("{}: RustForgeEngine", project.name)));
+    app.add_plugins(forge_runtime::base(&root, &project, &if menu.is_some() { tf!("Сборка: {}", project.name) } else { format!("{}: RustForgeEngine", project.name) }));
     app.insert_resource(ClearColor(Color::BLACK));
     app.add_plugins(ForgePlugin { root: root.clone(), project: project.clone(), mode: Mode::default(), headless: false });
     app.add_plugins((EguiPlugin::default(), FrameTimeDiagnosticsPlugin::default(), bevy::render::diagnostic::RenderDiagnosticsPlugin, bevy::diagnostic::SystemInformationDiagnosticsPlugin));
@@ -62,10 +73,11 @@ fn main() -> AppExit {
     if let Some(s) = after("--space") { ed.dock = state::dock(&s) }
     if let Some(s) = after("--skin") { ed.prefs.skin = if s == "light" { theme::Skin::Light } else { theme::Skin::Dark } }
     if let Some(f) = after("--open") { ed.open_file(&f, None) }
-    if project.module("mcp") { match mcp::open(&root) { Ok(b) => { app.insert_resource(b); } Err(e) => ed.fail(format!("MCP: {e}")) } }
+    if let Some(m) = &menu && let Err(e) = ed.menu(m) { eprintln!("{}", say(e)); return AppExit::error() }
+    if menu.is_none() && project.module("mcp") { match mcp::open(&root) { Ok(b) => { app.insert_resource(b); } Err(e) => ed.fail(format!("MCP: {e}")) } }
     app.insert_resource(ed);
     app.add_plugins((view::plugin, shader_ball::plugin));
-    let size: Option<Vec<u32>> = after("--size").map(|s| s.split('x').filter_map(|n| n.parse().ok()).collect());
+    let size: Option<Vec<u32>> = after("--size").or(menu.as_ref().map(|_| "900x760".into())).map(|s| s.split('x').filter_map(|n| n.parse().ok()).collect());
     app.add_systems(Startup, move |mut c: Commands, mut w: Query<&mut Window, With<PrimaryWindow>>| {
         c.spawn((forge_runtime::level::Keep, Camera2d, Camera { order: 1000, ..default() }, bevy::camera::visibility::RenderLayers::none(), PrimaryEguiContext));
         for mut w in &mut w { match size.as_deref() { Some([a, b]) => w.resolution.set_physical_resolution(*a, *b), _ => w.set_maximized(true) } }
@@ -73,7 +85,7 @@ fn main() -> AppExit {
     app.add_systems(PreUpdate, tick);
     app.add_systems(EguiPrimaryContextPass, draw);
     let code = app.run();
-    mcp::close(&root);
+    if menu.is_none() { mcp::close(&root) }
     code
 }
 
@@ -184,7 +196,7 @@ fn draw(w: &mut World, mut skin: Local<Option<(theme::Skin, f32)>>, mut moved: L
     if *moved != now || ctx.input(|i| !i.events.is_empty()) { *moved = now; e.awake = Instant::now() }
     if !w.resource_mut::<Messages<WindowCloseRequested>>().drain().collect::<Vec<_>>().is_empty() { command(w, e, "quit") }
 
-    keys(&ctx, w, e);
+    if !e.only { keys(&ctx, w, e) }
     let mut root = egui::Ui::new(ctx.clone(), tl("редактор").into(), egui::UiBuilder::new().layer_id(egui::LayerId::background()).max_rect(ctx.viewport_rect()));
     // Под скруглёнными углами вкладок иначе видна чернота.
     root.painter().rect_filled(ctx.viewport_rect(), 0.0, ctx.global_style().visuals.panel_fill);
@@ -195,7 +207,7 @@ fn draw(w: &mut World, mut skin: Local<Option<(theme::Skin, f32)>>, mut moved: L
     (e.scene_size, e.game_size, e.game_rect) = ([0, 0], [0, 0], None);
     let mut dock = std::mem::replace(&mut e.dock, DockState::new(vec![]));
     let style = egui_dock::Style::from_egui(&ctx.global_style());
-    egui::CentralPanel::no_frame().show(&mut root, |ui| DockArea::new(&mut dock).style(style).show_leaf_collapse_buttons(false).show_leaf_close_all_buttons(false).show_inside(ui, &mut Shell { w, ed: e }));
+    egui::CentralPanel::no_frame().show(&mut root, |ui| DockArea::new(&mut dock).style(style).show_leaf_collapse_buttons(false).show_leaf_close_all_buttons(false).show_close_buttons(!e.only).draggable_tabs(!e.only).show_inside(ui, &mut Shell { w, ed: e }));
     e.dock = dock;
 
     let popup = e.palette.open || e.closing || egui::Popup::is_any_open(&ctx);
@@ -288,6 +300,7 @@ pub fn command(w: &mut World, e: &mut Ed, id: &str) {
 }
 
 fn top(ui: &mut egui::Ui, w: &mut World, e: &mut Ed) {
+    if e.only { return only(ui, w, e) }
     let mode = *w.resource::<Mode>();
     let mut go: Option<String> = None;
     ui.horizontal(|ui| {
@@ -333,6 +346,14 @@ fn top(ui: &mut egui::Ui, w: &mut World, e: &mut Ed) {
     });
     if let Some(g) = go { command(w, e, &g) }
 }
+/// Верх окна, в котором открыто одно меню.
+fn only(ui: &mut egui::Ui, w: &mut World, e: &mut Ed) {
+    ui.horizontal(|ui| {
+        ui.strong(say(e.ws.project.name.clone()));
+        if e.run.running() && ui.button(tl("⏹ Остановить запуск")).clicked() { e.run.stop() }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| if ui.button(say(if e.prefs.skin == theme::Skin::Dark { "☀" } else { "🌙" })).on_hover_text(tl("Светлый или тёмный режим")).clicked() { command(w, e, "skin") });
+    });
+}
 fn open_other(e: &mut Ed, root: &str) {
     if !e.ws.dirty_files().is_empty() { return e.fail(tl("сначала сохраните правки: Ctrl+S")) }
     let r = std::env::current_exe().and_then(|x| std::process::Command::new(x).arg(root).spawn()).map_err(|x| x.to_string());
@@ -341,13 +362,22 @@ fn open_other(e: &mut Ed, root: &str) {
 
 fn bottom(ui: &mut egui::Ui, w: &mut World, e: &mut Ed) {
     let c = theme::colors(ui);
+    if e.only {
+        // Ссылки обычной строки ведут во вкладки, которых здесь нет.
+        if let Some((t, bad, _)) = &e.note { ui.label(RichText::new(say(t)).color(if *bad { c.bad } else { c.text })); } else { ui.weak(tl("Закроете окно: сборка остановится")); }
+        return;
+    }
     ui.horizontal(|ui| {
         match &e.note {
             Some((t, bad, at)) if at.elapsed().as_secs() < 8 => { ui.add(egui::Label::new(RichText::new(say(t)).color(if *bad { c.bad } else { c.text })).truncate()); }
             _ => { let last = log::since(log::last().saturating_sub(1)).into_iter().rev().find(|l| l.level == "error"); if let Some(l) = last && ui.add(egui::Label::new(RichText::new(say(format!("✖ {}: {}", l.from, l.text.lines().next().unwrap_or("")))).color(c.bad)).truncate().sense(egui::Sense::click())).clicked() { e.open(Tab::Console) } }
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if let Some(b) = w.get_resource::<mcp::Bridge>() { ui.weak("MCP").on_hover_text(tf!("Нейросеть может подключиться: forge mcp \"{}\"\nПорт {} открыт только для этого компьютера", e.ws.root.display(), b.port)); }
+            if let Some(b) = w.get_resource::<mcp::Bridge>() {
+                let names: Vec<&str> = b.agents.list.values().map(|a| a.name.as_str()).collect();
+                let tip = tf!("Нейросеть может подключиться: forge mcp \"{}\"\nПорт {} открыт только для этого компьютера", e.ws.root.display(), b.port);
+                if names.is_empty() { ui.weak("MCP").on_hover_text(tip); } else { ui.colored_label(c.good, format!("MCP: {}", names.len())).on_hover_text(format!("{}\n{tip}", names.join("\n"))); }
+            }
             ui.weak(say(e.ws.project.name.clone()));
             if !e.git.branch.is_empty() && ui.link(say(&e.git.branch)).clicked() { e.open(Tab::Git) }
             e.check_all();

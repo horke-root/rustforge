@@ -11,10 +11,11 @@ forge_nav  forge_net  forge_ai  forge_live  forge_python ◄──────�
      │
 forge_core     документы, схемы, правки с отменой, поиск, Git, пакеты
 
+forge_run      запуски из проекта, программа forge-run: нужен редактору и командной строке
 forge_build    сборка игры под разные системы: нужен только редактору
 ```
 
-Стрелки идут только вниз. `forge_core`, `forge_nav`, `forge_net`, `forge_ai`, `forge_live` не знают о Bevy и видеокарте: их можно взять в чужую программу по одному.
+Стрелки идут только вниз. `forge_core`, `forge_nav`, `forge_net`, `forge_ai`, `forge_live`, `forge_run` не знают о Bevy и видеокарте: их можно взять в чужую программу по одному.
 
 | Папка | Что там |
 | --- | --- |

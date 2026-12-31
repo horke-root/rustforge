@@ -63,6 +63,7 @@ class Shop(Script):
 | `hello` | | имя, `tables`, `actions`, `knobs`, `economy`, `simulate` |
 | `status` | | пары «название, значение» |
 | `rows` | `table`, `filter`, `limit` | `rows`, `total` |
+| `look` | `table`, `id` | всё об одной строке, со вложенными списками |
 | `set` | `table`, `id`, `key`, `value` | |
 | `act` | `action`, `args` | текст |
 | `tune` | `key`, `value` | |
@@ -72,3 +73,5 @@ class Shop(Script):
 | `job`, `cancel` | `id` | `state`, `done`, `variants` |
 
 Колонка таблицы: `key`, `title`, `type`, `edit`, `min`, `max`, `help`, `ref`.
+
+Таблица с полем `map` (`{"at": "map", "links": "links", "label": "name", "color": "kind"}`) рисуется картой: `at` это поле с `[x, y]`, `links` поле со списком id соседей, `color` поле, по которому красят точки. Щелчок по точке спрашивает `look`. Для такой таблицы `rows` отдаёт до 5 000 строк, для обычной до 500.

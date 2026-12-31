@@ -34,6 +34,8 @@ struct Plugin {
     title: String,
     tables: Vec<String>,
     previews: Vec<String>,
+    /// Встроенное окно, внутри которого плагин показан: пока это только "build".
+    menu: String,
     code: Option<Here<Rc<Module>>>,
     error: String,
 }
@@ -173,6 +175,15 @@ fn machine(root: std::path::PathBuf) -> Vm {
     add("ed", "pick", |m, a| { let (t, id) = (m.str_arg(a, 0, "pick")?.to_string(), m.str_arg(a, 1, "pick")?.to_string()); ed(m, |e| { e.open(Tab::Table(t.clone())); e.pick = Pick::Record(t, id) })?; Ok(V::None) });
     add("ed", "picked", |m, _| match ed(m, |e| if let Pick::Record(t, id) = &e.pick { Some((t.clone(), id.clone())) } else { None })? { Some((t, id)) => m.tuple(vec![t.into(), id.into()]), None => Ok(V::None) });
     add("ed", "command", |m, a| { let id = m.str_arg(a, 0, "command")?.to_string(); ed(m, |e| e.busy = Some(id))?; Ok(V::None) });
+    // Запуск из проекта с подстановками: ed.run("Собрать игру", {"preset": "qwen4"}).
+    add("ed", "run", |m, a| {
+        let name = m.str_arg(a, 0, "run")?.to_string();
+        let vars = if a.at(1).is_none() { json!({}) } else { data(m, &a.at(1))? };
+        let vars = crate::run::vars(&vars);
+        ed(m, |e| crate::run::start_with(e, &name, vars))?;
+        Ok(V::None)
+    });
+    add("ed", "running", |m, _| ed(m, |e| e.run.running()).map(V::Bool));
     vm
 }
 fn changes(e: &mut Ed, list: &[Value]) -> Result<Vec<Op>, String> {
@@ -228,6 +239,10 @@ impl Plugins {
     pub fn all(&self) -> Vec<(String, String)> {
         self.list.iter().filter(|p| p.code.as_ref().is_some_and(|c| Vm::find(c.get(), "draw").is_some()) || !p.error.is_empty()).map(|p| (p.file.clone(), p.title.clone())).collect()
     }
+    /// Плагины, которые проект добавил в встроенное окно движка.
+    pub fn in_menu(&self, menu: &str) -> Vec<(String, String)> {
+        self.list.iter().filter(|p| p.menu == menu).map(|p| (p.file.clone(), p.title.clone())).collect()
+    }
     pub fn can_preview(&self, t: &str) -> bool {
         self.list.iter().any(|p| p.previews.iter().any(|x| x == t))
     }
@@ -265,11 +280,12 @@ pub fn refresh(e: &mut Ed) {
         let src = std::fs::read_to_string(e.ws.root.join(&f)).unwrap_or_default();
         // У каждого файла своя среда: чужие глобальные имена он не портит.
         let made = within(e, None, || vm.borrow_mut().load(&f, &src));
-        let mut p = Plugin { title: f.rsplit('/').next().unwrap().trim_end_matches(".py").into(), file: f, time, tables: vec![], previews: vec![], code: None, error: String::new() };
+        let mut p = Plugin { title: f.rsplit('/').next().unwrap().trim_end_matches(".py").into(), file: f, time, tables: vec![], previews: vec![], menu: String::new(), code: None, error: String::new() };
         match made {
             Ok(t) => {
                 let words = |n: &str| Vm::find(&t, n).and_then(|v| serde_json::from_value(to_json(&v).ok()?).ok()).unwrap_or_default();
                 if let Some(V::Str(s)) = Vm::find(&t, "title") { p.title = s.to_string() }
+                if let Some(V::Str(s)) = Vm::find(&t, "menu") { p.menu = s.to_string() }
                 p.tables = words("tables");
                 p.previews = words("previews");
                 p.code = Some(Here::new(t));
@@ -282,6 +298,10 @@ pub fn refresh(e: &mut Ed) {
     }
 }
 pub fn draw(u: &mut Ui, e: &mut Ed, file: &str) {
+    egui::ScrollArea::vertical().auto_shrink(false).show(u, |u| body(u, e, file));
+}
+/// Содержимое окна плагина без прокрутки: его вкладывают в другое окно.
+pub fn body(u: &mut Ui, e: &mut Ed, file: &str) {
     let Some(p) = e.plugins.list.iter_mut().find(|p| p.file == file) else { u.label(tl("Плагина больше нет")); return };
     if !p.error.is_empty() {
         let t = p.error.clone();
@@ -291,12 +311,10 @@ pub fn draw(u: &mut Ui, e: &mut Ed, file: &str) {
     }
     let Some(f) = p.code.as_ref().and_then(|c| Vm::find(c.get(), "draw")) else { u.label(tl("У плагина нет окна")); return };
     let Some(vm) = e.plugins.vm.as_ref().map(|v| v.get().clone()) else { return };
-    egui::ScrollArea::vertical().auto_shrink(false).show(u, |u| {
-        if let Err(x) = within(e, Some(u), || vm.borrow_mut().call(&f, Args::default())) {
-            forge_runtime::log::push("error", file, x.to_string());
-            if let Some(p) = e.plugins.list.iter_mut().find(|p| p.file == file) { p.error = x.to_string() }
-        }
-    });
+    if let Err(x) = within(e, Some(u), || vm.borrow_mut().call(&f, Args::default())) {
+        forge_runtime::log::push("error", file, x.to_string());
+        if let Some(p) = e.plugins.list.iter_mut().find(|p| p.file == file) { p.error = x.to_string() }
+    }
 }
 /// Сцена для просмотра записи: из плагина, а без него просто модель со светом.
 pub fn preview(e: &mut Ed, t: &str, id: &str) -> Option<Vec<scene::Entity>> {

@@ -12,14 +12,10 @@ use forge_live::client::{Link, local};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock, mpsc::Receiver};
+use std::sync::{Mutex, mpsc::Receiver};
 use std::time::{Duration, Instant};
 
-/// Ключ для серверов, которые поднимает сам редактор. Живёт, пока открыт редактор, и нигде не сохраняется.
-pub fn own_key() -> &'static str {
-    static KEY: OnceLock<String> = OnceLock::new();
-    KEY.get_or_init(forge_live::secret)
-}
+use forge_run::own_key;
 
 /// Серверы, добавленные человеком, с ключами. Лежат в его папке, а не в проекте: проект уходит в Git.
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
@@ -33,7 +29,7 @@ fn file() -> Option<PathBuf> {
     Some(PathBuf::from(home).join(".forge").join("live.json"))
 }
 
-pub enum Want { Hello, Status, Rows, Log, Economy, Job, Start, Done(String) }
+pub enum Want { Hello, Status, Rows, Look, Log, Economy, Job, Start, Done(String) }
 type Wait = (Want, Mutex<Receiver<Result<Value, String>>>);
 
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -48,9 +44,10 @@ pub struct Live {
     wait: Vec<Wait>,
     next: HashMap<&'static str, Instant>,
     page: Page,
-    table: String,
-    rows: Value,
+    pub table: String,
+    pub rows: Value,
     filter: String,
+    pub map: crate::live_map::MapView,
     /// Ячейка, которую сейчас правят: строка, поле, текст.
     cell: Option<(String, String, String)>,
     args: Value,
@@ -67,7 +64,7 @@ pub struct Live {
 impl Default for Live {
     fn default() -> Self {
         let saved = file().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-        Live { saved, server: 0, link: None, hello: Value::Null, problem: String::new(), wait: vec![], next: HashMap::new(), page: Page::State, table: String::new(), rows: Value::Null, filter: String::new(), cell: None, args: json!({}), sure: String::new(), log: vec![], seen: 0, economy: Value::Null, job: String::new(), progress: Value::Null, result: vec![], new: Server::default(), new_key: String::new() }
+        Live { saved, server: 0, link: None, hello: Value::Null, problem: String::new(), wait: vec![], next: HashMap::new(), page: Page::State, table: String::new(), rows: Value::Null, filter: String::new(), map: Default::default(), cell: None, args: json!({}), sure: String::new(), log: vec![], seen: 0, economy: Value::Null, job: String::new(), progress: Value::Null, result: vec![], new: Server::default(), new_key: String::new() }
     }
 }
 
@@ -117,7 +114,7 @@ pub fn connect(ed: &mut Ed, n: usize) -> Result<(), String> {
 pub fn tick(ed: &mut Ed) {
     let mut got = vec![];
     ed.live.wait.retain(|(want, rx)| match rx.lock().unwrap().try_recv() {
-        Ok(r) => { got.push((match want { Want::Hello => Want::Hello, Want::Status => Want::Status, Want::Rows => Want::Rows, Want::Log => Want::Log, Want::Economy => Want::Economy, Want::Job => Want::Job, Want::Start => Want::Start, Want::Done(s) => Want::Done(s.clone()) }, r)); false }
+        Ok(r) => { got.push((match want { Want::Hello => Want::Hello, Want::Status => Want::Status, Want::Rows => Want::Rows, Want::Look => Want::Look, Want::Log => Want::Log, Want::Economy => Want::Economy, Want::Job => Want::Job, Want::Start => Want::Start, Want::Done(s) => Want::Done(s.clone()) }, r)); false }
         Err(std::sync::mpsc::TryRecvError::Empty) => true,
         Err(_) => false,
     });
@@ -131,6 +128,7 @@ pub fn tick(ed: &mut Ed) {
             (Want::Status, Ok(v)) => { l.problem.clear(); l.hello["status"] = v }
             (Want::Status, Err(e)) => l.problem = e,
             (Want::Rows, Ok(v)) => l.rows = v,
+            (Want::Look, Ok(v)) => l.map.look = v,
             (Want::Log, Ok(v)) => for x in v.as_array().into_iter().flatten() {
                 l.seen = l.seen.max(x["n"].as_u64().unwrap_or(0));
                 l.log.push((x["at"].as_str().unwrap_or("").into(), x["text"].as_str().unwrap_or("").into()));
@@ -259,6 +257,7 @@ fn menu(ui: &mut Ui, ed: &mut Ed) {
             let id = t["id"].as_str().unwrap_or("");
             if ui.selectable_label(ed.live.page == Page::Table && ed.live.table == id, say(t["title"].as_str().unwrap_or(id))).clicked() {
                 (ed.live.page, ed.live.table, ed.live.rows, ed.live.cell) = (Page::Table, id.into(), Value::Null, None);
+                ed.live.map = Default::default();
                 ed.live.again("rows");
             }
         }
@@ -274,7 +273,7 @@ pub fn number(v: f64) -> String {
     for (i, c) in a.chars().enumerate() { if i > 0 && (a.len() - i) % 3 == 0 { out.push('\u{a0}') } out.push(c) }
     format!("{}{out}{}{b}", if v < 0.0 && s.trim_matches(['0', '.']) != "" { "-" } else { "" }, if b.is_empty() { "" } else { point() })
 }
-fn show(v: &Value) -> String {
+pub fn show(v: &Value) -> String {
     match v { Value::String(s) => s.clone(), Value::Number(n) => number(n.as_f64().unwrap_or(0.0)), Value::Bool(b) => if *b { tl("да").into() } else { tl("нет").into() }, Value::Null => String::new(), v => v.to_string() }
 }
 
@@ -297,7 +296,11 @@ fn table(ui: &mut Ui, ed: &mut Ed) {
         ui.weak(tl("Двойной щелчок по ячейке с ✏ правит её на сервере."));
     });
     // Пока человек пишет в ячейке, таблица под ним не должна прыгать.
-    if ed.live.cell.is_none() && ed.live.due("rows", 1.5) { let q = json!({ "op": "rows", "table": ed.live.table, "filter": ed.live.filter, "limit": 500 }); ed.live.send(Want::Rows, q) }
+    if ed.live.cell.is_none() && ed.live.due("rows", 1.5) { let q = json!({ "op": "rows", "table": ed.live.table, "filter": ed.live.filter, "limit": 5000 }); ed.live.send(Want::Rows, q) }
+    if t["map"].is_object() {
+        ui.horizontal(|ui| { ui.selectable_value(&mut ed.live.map.list, false, tl("🗺 Карта")); ui.selectable_value(&mut ed.live.map.list, true, tl("☰ Таблица")); });
+        if !ed.live.map.list { crate::live_map::panel(ui, ed, &t); return }
+    }
     let cols = t["columns"].as_array().cloned().unwrap_or_default();
     let rows = ed.live.rows["rows"].as_array().cloned().unwrap_or_default();
     let mut send = None;
@@ -419,7 +422,7 @@ pub fn tool(ed: &mut Ed, a: &Value) -> Result<Value, String> {
         return Ok(json!({ "servers": servers(ed).iter().map(|s| json!({ "name": s.name, "url": s.url, "about": s.about, "run": s.run })).collect::<Vec<_>>(), "connected": ed.live.link.as_ref().map(|l| l.url()), "problem": ed.live.problem }));
     };
     let link = ed.live.link.clone().ok_or(tl("редактор не подключён: назовите сервер в connect"))?;
-    if !local(link.url()) && !matches!(op, "hello" | "status" | "rows" | "log" | "economy" | "simulate" | "job" | "cancel") { return Err(tl("это чужой сервер с живыми игроками: правит его человек в окне «Сервер»").into()) }
+    if !local(link.url()) && !matches!(op, "hello" | "status" | "rows" | "look" | "log" | "economy" | "simulate" | "job" | "cancel") { return Err(tl("это чужой сервер с живыми игроками: правит его человек в окне «Сервер»").into()) }
     let mut v = link.ask(q)?;
     // Опыт нейросети человек видит в том же окне, что и свой.
     if op == "simulate" && let Some(id) = v.as_str() { (ed.live.job, ed.live.progress) = (id.into(), json!({ "state": "run", "done": 0.0 })); ed.economy.swept = None; ed.economy.asked = sweep(&q["variants"]) }

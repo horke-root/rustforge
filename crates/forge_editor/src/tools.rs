@@ -14,11 +14,16 @@ pub enum Answer {
     Now(Value),
     /// Снимок появится в этом файле через несколько кадров.
     Shot(std::path::PathBuf),
+    /// Редактор меняет вид: позвать ещё раз через несколько кадров.
+    Again,
+    /// Считает другой поток, редактор и остальные агенты не ждут.
+    Soon(std::sync::mpsc::Receiver<Result<Value, String>>),
 }
 
 /// Имя, описание, поля (имя, вид, пояснение, обязательно ли).
 type Tool = (&'static str, &'static str, &'static [(&'static str, &'static str, &'static str, bool)]);
 pub const TOOLS: &[Tool] = &[
+    ("agents", "Кто ещё работает в этом редакторе: последние действия, несохранённые файлы, кто ведёт игру и запуски.", &[]),
     ("project", "О проекте: таблицы с описанием полей, сцены, способы запуска, что открыто. С этого стоит начинать.", &[]),
     ("files", "Файлы проекта.", &[("filter", "string", "часть имени", false)]),
     ("read", "Содержимое файла целиком, по строкам или одно место в JSON.", &[("file", "string", "", true), ("path", "string", "место в JSON, например /entities/0", false), ("from", "integer", "с какой строки", false), ("lines", "integer", "сколько строк", false)]),
@@ -29,9 +34,9 @@ pub const TOOLS: &[Tool] = &[
     ("record", "Одна запись: значение, путь для правки, кто на неё ссылается.", &[("table", "string", "", true), ("id", "string", "", true)]),
     ("rename", "Меняет id записи и все ссылки на неё.", &[("table", "string", "", true), ("id", "string", "", true), ("to", "string", "", true)]),
     ("check", "Проверяет все данные: битые ссылки, пределы, повторы id.", &[]),
-    ("undo", "Отменяет последний шаг.", &[]),
-    ("redo", "Возвращает отменённое.", &[]),
-    ("save", "Сохраняет все изменённые файлы.", &[]),
+    ("undo", "Отменяет ваш последний шаг. Чужие правки не трогает.", &[]),
+    ("redo", "Возвращает отменённое вами.", &[]),
+    ("save", "Сохраняет файлы с вашими правками.", &[("all", "boolean", "и чужие тоже", false)]),
     ("changes", "Изменения в Git: список или разница одного файла.", &[("file", "string", "", false)]),
     ("components", "Какие компоненты бывают у сущностей и какие у них поля.", &[("filter", "string", "", false)]),
     ("nodes", "Узлы графов: shader для *.shader.json, logic для *.graph.json. Гнёзда, значения сразу и пример файла.", &[("of", "string", "shader или logic", true)]),
@@ -40,22 +45,22 @@ pub const TOOLS: &[Tool] = &[
     ("add_entity", "Добавляет сущность в сцену.", &[("scene", "string", "", false), ("name", "string", "", true), ("parent", "string", "", false), ("prefab", "string", "", false), ("components", "object", "", false)]),
     ("remove_entity", "Удаляет сущность вместе с вложенными.", &[("scene", "string", "", false), ("id", "string", "", true)]),
     ("simulate", "Проигрывает сцену без окна быстрее настоящего времени и возвращает журнал и места всех сущностей. Удобно проверять логику.", &[("scene", "string", "", false), ("seconds", "number", "", true), ("press", "array", "[[кадр, клавиша, кадров], …]", false)]),
-    ("play", "Запускает игру в редакторе.", &[]),
-    ("stop", "Останавливает игру.", &[]),
+    ("play", "Запускает игру в редакторе. Она одна на всех: ведёт её тот, кто начал.", &[("force", "boolean", "забрать игру у другого", false)]),
+    ("stop", "Останавливает игру.", &[("force", "boolean", "чужую тоже", false)]),
     ("pause", "Пауза или продолжение.", &[]),
     ("step", "Один кадр на паузе.", &[]),
     ("press", "Нажимает клавишу или действие в игре.", &[("key", "string", "W, Space, MouseLeft или имя действия", true), ("frames", "integer", "", false)]),
     ("state", "Живые сущности игры: места и компоненты.", &[("name", "string", "имя или id", false)]),
     ("call", "Вызывает функцию движка в работающей игре, как из скрипта.", &[("name", "string", "", true), ("args", "array", "", false)]),
     ("log", "Журнал: сообщения и ошибки.", &[("since", "integer", "номер, после которого нужны строки", false)]),
-    ("screenshot", "Снимок: scene, game или window.", &[("what", "string", "", false)]),
+    ("screenshot", "Снимок: scene, game или window. Нужную вкладку и сцену открывает сам.", &[("what", "string", "", false), ("scene", "string", "файл сцены, по умолчанию открытая", false)]),
     ("profile", "Скорость: кадры, скрипты, проходы видеокарты.", &[]),
     ("open", "Показывает человеку файл, запись или сущность.", &[("file", "string", "", false), ("table", "string", "", false), ("id", "string", "", false), ("path", "string", "", false), ("preview", "boolean", "показать запись в 3D на вкладке сцены", false)]),
     ("command", "Команда редактора по имени. Без имени: список.", &[("id", "string", "", false)]),
     ("plugin", "Действие плагина редактора: генератор галактики и другие. Без action: список плагинов и их действий.", &[("file", "string", "", false), ("action", "string", "", false), ("args", "object", "", false)]),
     ("build", "Готовая игра. Без полей: какие системы доступны и чего не хватает. С for собирает в папку build, ход виден в run.", &[("for", "string", "системы через запятую: windows, linux, web, android", false), ("server", "boolean", "сервер без окна", false), ("zip", "boolean", "", false), ("run", "boolean", "сразу запустить", false)]),
-    ("live", "Живой сервер игры и её экономика. Без полей: список серверов. connect подключает, ask это запрос протокола forge.live: {op: hello} покажет таблицы, действия и числа баланса; rows {table, filter}, set {table, id, key, value}, act {action, args}, tune {key, value}, log, economy; simulate {hours, from: new|live, players: {стратегия: сколько}, variants: [{name, knobs, content}]} считает экономику на копии мира и возвращает номер, job {id} его итог.", &[("connect", "string", "имя сервера", false), ("ask", "object", "", false), ("show", "string", "что показать человеку: state, knobs, actions, log, имя таблицы, economy или trial", false), ("full", "boolean", "история по точкам, а не коротко", false)]),
-    ("run", "Запускает профиль из проекта: сервер, клиент, сборку. Без имени: вывод запущенных программ. stop: остановить.", &[("name", "string", "", false)]),
+    ("live", "Живой сервер игры и её экономика. Без полей: список серверов. connect подключает, ask это запрос протокола forge.live: {op: hello} покажет таблицы, действия и числа баланса; rows {table, filter}, look {table, id}, set {table, id, key, value}, act {action, args}, tune {key, value}, log, economy; simulate {hours, from: new|live, players: {стратегия: сколько}, variants: [{name, knobs, content}]} считает экономику на копии мира и возвращает номер, job {id} его итог.", &[("connect", "string", "имя сервера", false), ("ask", "object", "", false), ("show", "string", "что показать человеку: state, knobs, actions, log, имя таблицы, economy или trial", false), ("full", "boolean", "история по точкам, а не коротко", false)]),
+    ("run", "Запускает профиль из проекта: сервер, клиент, сборку. Окно игры встаёт внутрь редактора. Уже запущенное второй раз не запускает. Без имени: вывод запущенных программ. stop: остановить.", &[("name", "string", "", false), ("vars", "object", "свои значения для ${имя} вместо vars из проекта, например {\"players\": 3}", false), ("again", "boolean", "перезапустить, если уже работает", false), ("force", "boolean", "остановить чужой запуск", false)]),
 ];
 pub fn list() -> Value {
     TOOLS.iter().map(|(name, about, fields)| {
@@ -68,7 +73,7 @@ pub fn list() -> Value {
     }).collect()
 }
 
-const NO: &str = "это умеет только открытый редактор: запустите forge с этой папкой";
+const NO: &str = "это умеет только открытый редактор. Попросите человека открыть проект, сами окно не запускайте: подключение произойдёт само";
 
 pub fn call(p: &mut Place, name: &str, a: &Value) -> Result<Answer, String> {
     let s = |k: &str| a[k].as_str().unwrap_or("").to_string();
@@ -116,9 +121,12 @@ pub fn call(p: &mut Place, name: &str, a: &Value) -> Result<Answer, String> {
         }
         "rename" => { ws.rename_id(&need("table")?, &need("id")?, &need("to")?)?; return done(ws) }
         "check" => json!(ws.validate()),
-        "undo" => { let l = ws.undo()?; if !live { ws.save_all()?; } json!(l) }
-        "redo" => { let l = ws.redo()?; if !live { ws.save_all()?; } json!(l) }
-        "save" => json!(ws.save_all()?),
+        "undo" => { let l = ws.travel_mine(true)?; if !live { ws.save_all()?; } json!(l) }
+        "redo" => { let l = ws.travel_mine(false)?; if !live { ws.save_all()?; } json!(l) }
+        "save" => {
+            let n = if a["all"] == true || !live { ws.save_all()? } else { let mine = ws.unsaved_of(&ws.who.clone()); for f in &mine { ws.save(f)? } mine.len() };
+            json!({ "saved": n, "unsaved": ws.dirty_files() })
+        }
         "changes" => match a["file"].as_str() { Some(f) => json!(forge_core::git::diff(&ws.root, f)?), None => forge_core::git::status(&ws.root)?.into_iter().map(|c| format!("{} {}", c.mark, c.file)).collect() },
         "entities" => {
             let doc = ws.doc(&scene_file)?.to_value();
@@ -129,7 +137,7 @@ pub fn call(p: &mut Place, name: &str, a: &Value) -> Result<Answer, String> {
             let id = scene::add(ws, &scene_file, &need("name")?, &s("parent"), if a["components"].is_object() { a["components"].clone() } else { json!({ "transform": {} }) })?;
             if let Some(f) = a["prefab"].as_str() { let i = scene::index(ws, &scene_file, &id)?; ws.edit(tl("Поставить заготовку"), vec![Op::set(&scene_file, &format!("{}/prefab", scene::path(i)), json!(f))])?; }
             if !live { ws.save_all()?; }
-            json!({ "id": id })
+            json!({ "id": id, "scene": scene_file })
         }
         "remove_entity" => { scene::remove(ws, &scene_file, &need("id")?)?; return done(ws) }
         "components" => {
@@ -155,8 +163,12 @@ pub fn call(p: &mut Place, name: &str, a: &Value) -> Result<Answer, String> {
             let mut c = std::process::Command::new(exe);
             c.arg("simulate").arg(&ws.root).args(["--scene", &scene_file, "--seconds", &a["seconds"].as_f64().unwrap_or(5.0).to_string(), "--press", &a["press"].to_string()]);
             forge_core::git::quiet(&mut c);
-            let out = c.output().map_err(|e| e.to_string())?;
-            serde_json::from_slice(&out.stdout).map_err(|_| String::from_utf8_lossy(&out.stderr).chars().take(2000).collect::<String>())?
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let r = c.output().map_err(|e| e.to_string()).and_then(|out| serde_json::from_slice(&out.stdout).map_err(|_| String::from_utf8_lossy(&out.stderr).chars().take(2000).collect::<String>()));
+                let _ = tx.send(r);
+            });
+            return Ok(Answer::Soon(rx));
         }
         "log" => log::since(a["since"].as_u64().unwrap_or(0)).into_iter().map(|l| json!({ "n": l.n, "level": l.level, "from": l.from, "text": l.text, "times": l.times })).collect(),
         _ => return editor(p, name, a),
@@ -192,13 +204,22 @@ fn editor(p: &mut Place, name: &str, a: &Value) -> Result<Answer, String> {
             let dir = e.ws.root.join(".forge/shots");
             std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
             let what = a["what"].as_str().unwrap_or("scene");
-            let f = dir.join(format!("{what}.png"));
+            if what == "scene" && let Some(s) = a["scene"].as_str() && e.scene != s {
+                if !e.ws.files.iter().any(|f| f == s) { return Err(tf!("в проекте нет {s}")) }
+                e.open_scene(s);
+                return Ok(Answer::Again);
+            }
+            if what == "scene" && e.scene_size[0] == 0 { e.open(Tab::Scene); return Ok(Answer::Again) }
+            if what == "game" && e.game_size[0] == 0 { e.open(Tab::Game); return Ok(Answer::Again) }
+            // Имя своё у каждого снимка: двое могут снимать сразу.
+            static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            let f = dir.join(format!("{what}-{}.png", NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
             let _ = std::fs::remove_file(&f);
             let shot = match what {
                 "scene" if e.scene_size[0] > 0 => Screenshot::image(e.scene_image.clone()),
                 "game" if e.game_size[0] > 0 => Screenshot::image(e.game_image.clone()),
                 "window" => Screenshot::primary_window(),
-                x => return Err(tf!("панель «{x}» сейчас скрыта. Откройте её командой tab:Scene или tab:Game")),
+                x => return Err(tf!("снимка «{x}» нет. Бывают scene, game и window")),
             };
             w.spawn(shot).observe(save_to_disk(f.clone()));
             return Ok(Answer::Shot(f));
@@ -228,7 +249,7 @@ fn editor(p: &mut Place, name: &str, a: &Value) -> Result<Answer, String> {
             match a["name"].as_str() {
                 Some("stop") => e.run.stop(),
                 // Программы для запуска берутся только из файла проекта: придумать свою команду нейросеть здесь не может.
-                Some(n) => { if !e.ws.project.run.iter().any(|r| r.name == n) { return Err(tl("такого запуска нет").into()) } crate::run::start(e, n) }
+                Some(n) => { if !e.ws.project.run.iter().any(|r| r.name == n) { return Err(tl("такого запуска нет").into()) } if a["again"] == true || !(e.run.running() && e.run.profile.as_ref().is_some_and(|p| p.name == n)) { crate::run::start_with(e, n, crate::run::vars(&a["vars"])) } }
                 None => {}
             }
             json!({ "embedded": e.run.embedded(), "jobs": e.run.jobs.iter().map(|j| json!({ "name": j.name, "ready": j.is_ready, "end": j.end, "tail": j.log.lock().unwrap().iter().rev().take(30).rev().cloned().collect::<Vec<_>>() })).collect::<Vec<_>>() })

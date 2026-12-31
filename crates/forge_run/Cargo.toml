@@ -1,0 +1,19 @@
+[package]
+name = "forge_run"
+description = "Запуски из проекта: сервер, несколько клиентов, их вывод и остановка. Без Bevy, собирается за секунды."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "forge-run"
+path = "src/main.rs"
+
+[dependencies]
+serde_json.workspace = true
+forge_core.workspace = true
+forge_live.workspace = true
+ctrlc = { version = "3.5", features = ["termination"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_JobObjects", "Win32_Security", "Win32_System_Threading"] }

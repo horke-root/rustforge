@@ -33,11 +33,14 @@ The build produces two programs in `target/release`: `forge` (editor and command
 | `forge new folder --template 3d` | New project: `empty`, `3d`, `2d`, `net`, `csharp` |
 | `forge check [folder]` | Check data: broken references, ranges, repeated ids |
 | `forge simulate [folder] --scene file --seconds 10` | Play a scene without a window |
+| `forge run folder "launch name" players=3` | Start a launch from the project without the editor: a server and several clients. Ends when all programs of the last step close, or on Ctrl+C |
 | `forge export folder out --for windows,linux,web,android` | Finished game. Also `--server`, `--zip`, `--strict`, `--rebuild`, `--debug`, `--run` |
 | `forge platforms` | Target systems and what is missing to build for them |
 | `forge serve folder` | Preview a web build |
 | `forge add name git_url [version]`, `forge install` | Packages |
 | `forge mcp [folder]` | MCP server for a language model |
+| `forge [folder] --menu build` | Only the build window, next to an open editor |
+| `forge show [folder]` | Show the already open editor, never start a new one |
 | `forge api` | Rebuild the reference from code |
 
 ## First game
@@ -114,6 +117,8 @@ def draw():
         ed.edit(f"Prices up by {much}", [{"table": "items", "id": r.id, "key": "price", "value": r.value.price + much} for r in ed.rows("items")])
 ```
 
+`menu = "build"` also shows the plugin inside the "Build the game" window, first in the list, so a project can build its game in its own way. `forge folder --menu build` opens only this window and the run output. It works next to an open editor.
+
 Besides `draw` a plugin may have `preview(table, id)` to show a record in 3D and `actions` that a language model may call too. A plugin sees only the project, not the disk or the network.
 
 ## Project format
@@ -151,7 +156,7 @@ forge.lock.json       exact package versions, keep in Git
 ```
 
 - `data`: tables for which the editor builds menus. The files may belong to a game on any engine.
-- `run`: ways to launch. The next step waits for the `ready` text in the previous one's output. `embed` is a part of the window title to show inside the editor (Windows only).
+- `run`: ways to launch. The next step waits for the `ready` text in the previous one's output. `embed` is a part of the window title to show inside the editor (Windows only). `copies` starts several copies of the program at once, up to 16: in the arguments `${n}` is the number of the copy and `${copies}` is how many there are; the next step waits for all of them. This is how one server gets several clients. `leash` means the program treats closed input as "save and quit": on stop the engine waits for it up to 15 seconds. `vars` of a launch holds default values for your own `${name}`; a plugin (`ed.run`) or an AI (`run` with `vars`) can pass others.
 - `required`: a record without this field is an error.
 - `live`: servers the editor watches. Keys are never stored here.
 - An unknown field in the description is an error, so a typo does not pass silently.
@@ -385,7 +390,18 @@ FSR 1 is built in and works everywhere. DLSS needs NVIDIA's closed SDK: download
 { "mcpServers": { "forge": { "command": "C:/path/forge.exe", "args": ["mcp", "C:/path/to/project"] } } }
 ```
 
-If the editor has this project open, the model works right in it: you see its edits and can undo them with Ctrl+Z. If not, it works with files and simulation, without screenshots. The usual order: `project`, `search` or `rows`, `edit`, `check`, `simulate`, `save`.
+If the editor has this project open, the model works right in it: you see its edits and can undo them with Ctrl+Z. If not, it works with files and simulation, without screenshots, and moves into the editor as soon as you open it. The usual order: `project`, `search` or `rows`, `edit`, `check`, `simulate`, `save`.
+
+Working rules. The model receives them on connection, and the code enforces the important ones.
+
+- **One editor.** A human opens it once. Starting `forge` again with the same project shows the open window and exits. `forge show folder` does only that.
+- **The model opens no windows.** The game and the server run through `run` inside the editor. What already runs is not started twice, and the model cannot close the editor.
+- **Read before editing.** If another agent, a human or a program changed the file after you read it, `edit` and `write` refuse: read it again and retry.
+- **Undo and save only your own.** `undo`, `redo` and `save` leave the work of others alone. A human's Ctrl+Z undoes any last step. Only `play`, `run`, `build` and `simulate` save everything, because the game reads files from disk.
+- **The game and the launches are shared.** Whoever started them runs them. Others are refused while the owner is connected and was active in the last five minutes. Use `force: true` only when a human asks.
+- **Name the scene** in the `scene` field: someone else may have switched the open one.
+
+Several agents can work at once, each with its own `forge mcp` and the same settings. Edits carry the agent's name in the history, the number of connected agents is shown next to "MCP" at the bottom, and the `agents` tool tells who is doing what. Without the editor they write files in turn, so no edit is lost.
 
 The connection stays inside the machine and uses a random key, new at each launch. Paths outside the project are refused. Still, a model may write scripts and start launch profiles, so do not let it read untrusted text in a project. To switch it off: `"modules": { "mcp": false }`.
 
@@ -466,10 +482,11 @@ forge_nav  forge_net  forge_ai  forge_live  forge_python
      |
 forge_core     documents, schemas, undo, search, Git, packages
 
+forge_run      launches from the project, the forge-run program: used by the editor and the command line
 forge_build    export to different systems, used by the editor only
 ```
 
-Arrows go down only. `forge_core`, `forge_nav`, `forge_net`, `forge_ai` and `forge_live` know nothing about Bevy or the GPU and can be used on their own.
+Arrows go down only. `forge_core`, `forge_nav`, `forge_net`, `forge_ai`, `forge_live` and `forge_run` know nothing about Bevy or the GPU and can be used on their own.
 
 | Decision | Why | Price |
 | --- | --- | --- |
